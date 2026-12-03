@@ -1,0 +1,23 @@
+// Prototype balance. Values are intentionally editable, not final game policy.
+export const CONFIG = {
+  size:25, cellSize:1.45, capacity:2048, tick:1/30, preparationSeconds:60,
+  initialResources:{gold:520,wood:420,stone:240}, initialTerritory:7,
+  offlineCap:7200, economyInterval:1, maxWaves:10,
+  resources:{gold:'골드',wood:'목재',stone:'석재'},
+  buildings:{
+    keep:{name:'왕국 본부',size:3,hp:2200,cost:{},color:0xe4d5af, siege:30},
+    archer:{name:'궁수 타워',size:1,hp:420,cost:{gold:75,wood:45},range:6,damage:22,interval:.72,color:0xc49553,siege:13,desc:'빠른 단일 공격',icon:'bow'},
+    cannon:{name:'대포 타워',size:1,hp:560,cost:{gold:120,wood:35,stone:55},range:5.3,damage:38,interval:1.8,splash:1.6,color:0x66716a,siege:15,desc:'밀집한 적에게 광역 피해',icon:'cannon'},
+    frost:{name:'빙결 타워',size:1,hp:360,cost:{gold:100,wood:25,stone:45},range:4.7,damage:9,interval:1.3,splash:1.9,slow:.45,slowDuration:2.5,color:0x79d7db,siege:12,desc:'주변 적의 이동 속도 감소',icon:'snow'},
+    wall:{name:'성벽',size:1,hp:850,cost:{wood:15,stone:10},color:0xaaa68d,siege:7,desc:'적의 진격을 막는 방어선',icon:'wall'},
+    mine:{name:'금광',size:2,hp:500,cost:{gold:90,wood:55},production:{gold:2.2},color:0xd4b25b,siege:18,desc:'매초 골드 +2.2',icon:'gold'},
+    lumber:{name:'벌목장',size:2,hp:500,cost:{gold:65,wood:35},production:{wood:2},color:0x9c714e,siege:18,desc:'매초 목재 +2',icon:'wood'},
+    quarry:{name:'채석장',size:2,hp:600,cost:{gold:85,wood:45},production:{stone:1.5},color:0xa8ada1,siege:18,desc:'매초 석재 +1.5',icon:'stone'},
+    barracks:{name:'보병 병영',size:2,hp:650,cost:{gold:130,wood:70,stone:30},range:3.4,damage:26,interval:1.1,color:0x9d614b,siege:18,desc:'집결지에서 적을 막는 보병 3명',icon:'shield'}
+  },
+  skills:{meteor:{name:'메테오',cooldown:25,radius:3.4,damage:230},repair:{name:'긴급 수리',cooldown:30,heal:.45}},
+  monster:{hp:60,speed:1.35,damage:15,attackInterval:1,gold:4},
+  waves:Array.from({length:10},(_,i)=>({count:20+i*10,hpScale:1+i*.2,spawnInterval:Math.max(.13,.45-i*.025),boss:i===4||i===9,reward:65+i*22})),
+  expansion:{gold:250,wood:180,stone:100},
+};
+export const BUILD_TYPES=['archer','cannon','frost','wall','mine','lumber','quarry','barracks'];

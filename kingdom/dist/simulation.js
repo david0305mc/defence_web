@@ -1,0 +1,136 @@
+import { CONFIG as C } from './config.js';
+const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
+export class MinHeap {
+  constructor(){this.nodes=[];}
+  push(cell,cost){const a=this.nodes;let i=a.length;const n={cell,cost};a.push(n);while(i){const p=(i-1)>>1;if(a[p].cost<=cost)break;a[i]=a[p];i=p;}a[i]=n;}
+  pop(){const a=this.nodes,r=a[0],n=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let c=i*2+1;if(c+1<a.length&&a[c+1].cost<a[c].cost)c++;if(a[c].cost>=n.cost)break;a[i]=a[c];i=c;}a[i]=n;}return r;}
+  get size(){return this.nodes.length;}
+}
+export class Kingdom {
+  constructor(save=null){
+    this.resources={...C.initialResources};this.buildings=[];this.nextId=1;this.wave=1;this.territory=C.initialTerritory;
+    this.state='preparation';this.preparation=C.preparationSeconds;this.running=false;this.time=0;this.spawnTimer=0;this.spawned=0;this.alive=0;this.kills=0;this.waveKills=0;this.result=null;
+    this.cooldowns={meteor:0,repair:0};this.events=[];this.occupancy=new Int32Array(C.size*C.size);this.field=new Float32Array(C.size*C.size);this.directions=new Int32Array(C.size*C.size);this.dirty=true;this.version=0;this.savedVersion=0;
+    this.units={};for(const k of ['x','z','hp','maxHp','slow','attack','phase'])this.units[k]=new Float32Array(C.capacity);
+    this.units.active=new Uint8Array(C.capacity);this.units.boss=new Uint8Array(C.capacity);this.units.generation=new Uint32Array(C.capacity);
+    this.free=Array.from({length:C.capacity},(_,i)=>C.capacity-1-i);
+    this.bucketSide=Math.ceil(C.size/2);this.head=new Int32Array(this.bucketSide**2);this.next=new Int32Array(C.capacity);
+    this.rally={x:12,z:7};this.auto=true;this.offlineReward=null;
+    if(save)this.restore(save);else this.initialKingdom();this.rebuildOccupancy();this.updateField();
+  }
+  initialKingdom(){
+    for(const [type,x,z] of [['keep',11,11],['archer',8,8],['archer',16,8],['cannon',16,15],['frost',8,15],['mine',9,16],['lumber',5,12],['quarry',17,12],['barracks',11,7]])this.add(type,x,z);
+    for(const x of [8,9,10,14,15,16])this.add('wall',x,6);
+    for(const z of [7,8,9,10,11]){this.add('wall',6,z);this.add('wall',18,z);}
+    this.version++;
+  }
+  add(type,x,z,rotation=0){const d=C.buildings[type];const b={id:this.nextId++,type,x,z,rotation,level:1,hp:d.hp,maxHp:d.hp,cooldown:Math.random()*.6,target:-1,targetGeneration:0};this.buildings.push(b);this.dirty=true;return b;}
+  byId(id){return this.buildings.find(b=>b.id===id);}
+  cells(b,fn){const s=C.buildings[b.type].size;for(let z=b.z;z<b.z+s;z++)for(let x=b.x;x<b.x+s;x++)fn(x,z);}
+  center(b){const s=C.buildings[b.type].size;return {x:b.x+(s-1)/2,z:b.z+(s-1)/2};}
+  rebuildOccupancy(){this.occupancy.fill(0);for(const b of this.buildings)if(b.hp>0)this.cells(b,(x,z)=>this.occupancy[z*C.size+x]=b.id);this.dirty=true;}
+  affordable(cost){return Object.entries(cost).every(([r,v])=>this.resources[r]>=v);}
+  pay(cost){if(!this.affordable(cost))return false;for(const [r,v] of Object.entries(cost))this.resources[r]-=v;return true;}
+  validate(type,x,z,ignore=0){
+    if(this.state!=='preparation')return '전투가 끝나면 건설할 수 있어요';
+    const d=C.buildings[type];if(!d)return '알 수 없는 건물입니다';
+    const s=d.size;if(!Number.isInteger(x)||!Number.isInteger(z)||x<0||z<0||x+s>C.size||z+s>C.size)return '지도를 벗어났어요';
+    for(let dz=0;dz<s;dz++)for(let dx=0;dx<s;dx++){
+      if(Math.abs(x+dx-12)>this.territory||Math.abs(z+dz-12)>this.territory)return '영토를 확장하면 지을 수 있어요';
+      const id=this.occupancy[(z+dz)*C.size+x+dx];if(id&&id!==ignore)return '다른 건물이 있는 자리예요';
+      if(this.buildings.some(b=>b.hp<=0&&b.id!==ignore&&x+dx>=b.x&&x+dx<b.x+C.buildings[b.type].size&&z+dz>=b.z&&z+dz<b.z+C.buildings[b.type].size))return '복구할 건물의 자리예요';
+    }return null;
+  }
+  build(type,x,z,rotation=0){const error=this.validate(type,x,z);if(error)return {error};if(type==='keep')return {error:'본부는 하나만 지을 수 있어요'};
+    if(['mine','lumber','quarry','barracks'].includes(type)&&this.buildings.filter(b=>b.type===type).length>=this.keep.level+1)return {error:'본부 레벨에 따른 건설 한도예요'};
+    if(!this.pay(C.buildings[type].cost))return {error:'자원이 부족해요'};const b=this.add(type,x,z,rotation);this.rebuildOccupancy();this.version++;return {building:b};}
+  move(id,x,z,rotation){const b=this.byId(id);if(!b||b.type==='keep'||b.hp<=0)return {error:'이 건물은 이동할 수 없어요'};const error=this.validate(b.type,x,z,id);if(error)return {error};Object.assign(b,{x,z,rotation});this.rebuildOccupancy();this.version++;return {building:b};}
+  upgradeCost(b){return Object.fromEntries(Object.entries(b.type==='keep'?{gold:300,wood:200,stone:150}:C.buildings[b.type].cost).map(([k,v])=>[k,Math.ceil(v*(.8+b.level*.45))]));}
+  upgrade(id){const b=this.byId(id);if(this.state!=='preparation')return {error:'준비 중에만 강화할 수 있어요'};if(!b||b.hp<=0)return {error:'먼저 건물을 복구해 주세요'};if(b.type==='keep'&&(b.level>=2||this.wave<6))return {error:b.level>=2?'본부 최대 레벨입니다':'5번째 보스를 물리치면 해금돼요'};
+    if(b.level>=5)return {error:'최대 레벨입니다'};if(!this.pay(this.upgradeCost(b)))return {error:'자원이 부족해요'};b.level++;b.maxHp=Math.round(C.buildings[b.type].hp*(1+(b.level-1)*.4));b.hp=b.maxHp;this.version++;return {};}
+  repair(id){const b=this.byId(id);if(!b)return {error:'건물이 없어요'};if(b.hp>=b.maxHp)return {error:'이미 완전한 상태예요'};const cost={gold:Math.ceil((1-b.hp/b.maxHp)*25)};if(!this.pay(cost))return {error:'수리에 필요한 골드가 부족해요'};b.hp=b.maxHp;this.rebuildOccupancy();this.version++;return {};}
+  demolish(id){const b=this.byId(id);if(this.state!=='preparation'||!b||b.type==='keep')return {error:'이 건물은 지금 철거할 수 없어요'};for(const [r,v]of Object.entries(C.buildings[b.type].cost))this.resources[r]+=Math.floor(v*.5);this.buildings=this.buildings.filter(v=>v.id!==id);this.rebuildOccupancy();this.version++;return {};}
+  expand(){if(this.state!=='preparation')return {error:'준비 중에 확장할 수 있어요'};if(this.territory>=10)return {error:'현재 버전의 최대 영토입니다'};if(!this.pay(C.expansion))return {error:'확장 비용: 골드 250 · 목재 180 · 석재 100'};this.territory=Math.min(10,this.territory+2);this.version++;return {};}
+  get keep(){return this.buildings.find(b=>b.type==='keep');}
+  get waveConfig(){return C.waves[Math.min(this.wave-1,9)];}
+  get direction(){return this.wave<=3?'북쪽':this.wave%3===1?'서쪽':this.wave%3===2?'동쪽':'북쪽';}
+  updateField(){
+    const n=C.size,d=this.field,heap=new MinHeap();d.fill(Infinity);this.directions.fill(-1);
+    this.cells(this.keep,(x,z)=>{d[z*n+x]=0;heap.push(z*n+x,0);});
+    while(heap.size){const {cell,cost}=heap.pop();if(cost!==d[cell])continue;const x=cell%n,z=(cell/n)|0;
+      const b=this.byId(this.occupancy[cell]);const step=b&&b.type!=='keep'?C.buildings[b.type].siege:1;
+      for(const [dx,dz]of DIRS){const nx=x+dx,nz=z+dz;if(nx<0||nz<0||nx>=n||nz>=n)continue;const ni=nz*n+nx,nd=cost+step;if(nd<d[ni]){d[ni]=nd;this.directions[ni]=cell;heap.push(ni,nd);}}
+    }this.dirty=false;
+  }
+  startWave(){if(this.state!=='preparation'||this.wave>C.maxWaves)return false;this.state='battle';this.result=null;this.spawned=0;this.spawnTimer=0;this.waveKills=0;this.version++;return true;}
+  spawn(boss=false){if(!this.free.length)return false;const i=this.free.pop(),u=this.units;u.active[i]=1;u.boss[i]=boss?1:0;u.generation[i]++;const spread=6+Math.random()*12;
+    u.x[i]=this.direction==='서쪽'?1:this.direction==='동쪽'?23:spread;u.z[i]=this.direction==='북쪽'?1:spread;
+    u.maxHp[i]=C.monster.hp*this.waveConfig.hpScale*(boss?16:1);u.hp[i]=u.maxHp[i];u.slow[i]=0;u.attack[i]=0;u.phase[i]=Math.random()*6.28;this.alive++;return true;}
+  indexUnits(){this.head.fill(-1);const u=this.units,s=this.bucketSide;for(let i=0;i<C.capacity;i++)if(u.active[i]){const x=Math.max(0,Math.min(s-1,(u.x[i]/2)|0)),z=Math.max(0,Math.min(s-1,(u.z[i]/2)|0)),b=z*s+x;this.next[i]=this.head[b];this.head[b]=i;}}
+  nearby(x,z,r,fn){const s=this.bucketSide,u=this.units;for(let bz=Math.max(0,Math.floor((z-r)/2));bz<=Math.min(s-1,Math.floor((z+r)/2));bz++)for(let bx=Math.max(0,Math.floor((x-r)/2));bx<=Math.min(s-1,Math.floor((x+r)/2));bx++){let i=this.head[bz*s+bx];while(i!==-1){const next=this.next[i];if(u.active[i]&&(u.x[i]-x)**2+(u.z[i]-z)**2<=r*r)fn(i);i=next;}}}
+  damageUnit(i,damage){const u=this.units;if(!u.active[i])return;u.hp[i]-=damage;if(u.hp[i]<=0){u.active[i]=0;this.free.push(i);this.alive--;this.kills++;this.waveKills++;this.resources.gold+=C.monster.gold*(u.boss[i]?12:1);if(this.events.length<140)this.events.push({type:'death',x:u.x[i],z:u.z[i],boss:!!u.boss[i]});}}
+  damageBuilding(b,damage){if(b.hp<=0)return;b.hp=Math.max(0,b.hp-damage);if(b.hp===0){this.rebuildOccupancy();this.version++;this.events.push({type:'ruin',...this.center(b)});}}
+  tick(dt){
+    this.time+=dt;if(!this.running||this.state==='result')return;
+    for(const k of Object.keys(this.cooldowns))this.cooldowns[k]=Math.max(0,this.cooldowns[k]-dt);
+    for(const b of this.buildings){const p=C.buildings[b.type].production;if(p&&b.hp>0)for(const [r,v] of Object.entries(p))this.resources[r]+=v*b.level*dt;}
+    // A small passive income guarantees repair and economy recovery after defeat.
+    this.resources.gold+=.35*dt;this.resources.wood+=.2*dt;this.resources.stone+=.12*dt;
+    if(this.state==='preparation'){if(!this.waveConfig.boss&&this.auto){this.preparation-=dt;if(this.preparation<=0)this.startWave();}return;}
+    if(this.state!=='battle')return;if(this.dirty)this.updateField();
+    const w=this.waveConfig;this.spawnTimer-=dt;
+    while(this.spawnTimer<=0&&this.spawned<w.count+(w.boss?1:0)){this.spawn(this.spawned===w.count);this.spawned++;this.spawnTimer+=w.spawnInterval;}
+    const u=this.units,n=C.size;
+    for(let i=0;i<C.capacity;i++)if(u.active[i]){
+      u.slow[i]=Math.max(0,u.slow[i]-dt);u.attack[i]=Math.max(0,u.attack[i]-dt);
+      const cx=Math.max(0,Math.min(n-1,Math.round(u.x[i]))),cz=Math.max(0,Math.min(n-1,Math.round(u.z[i]))),cell=cz*n+cx;
+      let next=this.directions[cell];if(next<0)next=cell;const tx=next%n,tz=(next/n)|0;
+      const blocking=this.byId(this.occupancy[next]||this.occupancy[cell]);
+      if(blocking&&blocking.hp>0){const s=C.buildings[blocking.type].size;
+        const ax=Math.max(blocking.x-.5,Math.min(blocking.x+s-.5,u.x[i])),az=Math.max(blocking.z-.5,Math.min(blocking.z+s-.5,u.z[i]));
+        const dx=ax-u.x[i],dz=az-u.z[i],dist=Math.hypot(dx,dz);
+        if(dist<.66){if(u.attack[i]<=0){this.damageBuilding(blocking,C.monster.damage*(u.boss[i]?7:1));u.attack[i]=C.monster.attackInterval;}continue;}
+      }
+      let dx=tx-u.x[i],dz=tz-u.z[i],length=Math.hypot(dx,dz);if(length<.01)continue;
+      let speed=C.monster.speed*(u.boss[i]?.68:1)*(u.slow[i]>0?C.buildings.frost.slow:1),step=Math.min(length,speed*dt);
+      // Occupancy is checked even when the shared field is stale after a destruction.
+      const px=u.x[i]+dx/length*step,pz=u.z[i]+dz/length*step;
+      const idx=Math.round(pz)*n+Math.round(px),occ=this.byId(this.occupancy[idx]);
+      if(!occ||occ.hp<=0){u.x[i]=px;u.z[i]=pz;}
+    }
+    this.indexUnits();
+    for(const b of this.buildings){const d=C.buildings[b.type];if(!d.range||b.hp<=0)continue;b.cooldown-=dt;if(b.cooldown>0)continue;const p=b.type==='barracks'?this.rally:this.center(b),range=d.range;
+      let target=b.target;
+      if(target<0||!u.active[target]||u.generation[target]!==b.targetGeneration||(u.x[target]-p.x)**2+(u.z[target]-p.z)**2>range**2){target=-1;let closest=Infinity;this.nearby(p.x,p.z,range,i=>{const dist=(u.x[i]-12)**2+(u.z[i]-12)**2;if(dist<closest){closest=dist;target=i;}});}
+      if(target<0){b.cooldown=.12;continue;}b.target=target;b.targetGeneration=u.generation[target];b.cooldown=d.interval;const x=u.x[target],z=u.z[target];
+      const damage=d.damage*(1+(b.level-1)*.45);if(d.splash)this.nearby(x,z,d.splash,i=>{this.damageUnit(i,damage);if(u.active[i]&&d.slow)u.slow[i]=d.slowDuration;});else this.damageUnit(target,damage);
+      if(this.events.length<140)this.events.push({type:'shot',kind:b.type,from:p,x,z});
+    }
+    if(this.keep.hp<=0)this.finish(false);else if(this.spawned>=w.count+(w.boss?1:0)&&this.alive===0)this.finish(true);
+  }
+  finish(win){if(this.state!=='battle')return;this.state='result';const reward=win?this.waveConfig.reward:0;if(win)this.resources.gold+=reward;else{this.resources.gold=Math.max(60,Math.floor(this.resources.gold*.9));this.resources.wood=Math.max(40,this.resources.wood);this.resources.stone=Math.max(25,this.resources.stone);}
+    this.result={win,reward,kills:this.waveKills,wave:this.wave,complete:win&&this.wave===10};this.version++;}
+  continue(){if(this.state!=='result')return;const win=this.result.win;if(win)this.wave++;if(this.wave>10)this.wave=10;
+    if(!win){for(const b of this.buildings)if(b.type==='keep')b.hp=b.maxHp;}
+    this.units.active.fill(0);this.free=Array.from({length:C.capacity},(_,i)=>C.capacity-1-i);this.alive=0;this.spawned=0;this.state='preparation';this.preparation=C.preparationSeconds;this.result=null;this.rebuildOccupancy();this.version++;}
+  skill(type,x,z){if(this.state!=='battle')return {error:'전투 중에 사용할 수 있어요'};if(!C.skills[type])return {error:'알 수 없는 스킬입니다'};if(this.cooldowns[type]>0)return {error:'스킬이 아직 준비 중이에요'};
+    if(type==='meteor'){if(!Number.isFinite(x)||!Number.isFinite(z)||x<0||z<0||x>=C.size||z>=C.size)return {error:'지도 안을 선택해 주세요'};this.indexUnits();this.nearby(x,z,C.skills.meteor.radius,i=>this.damageUnit(i,C.skills.meteor.damage));this.events.push({type:'meteor',x,z});}
+    else {for(const b of this.buildings)if(b.hp>0)b.hp=Math.min(b.maxHp,b.hp+b.maxHp*C.skills.repair.heal);this.events.push({type:'repair',x:12,z:12});}
+    this.cooldowns[type]=C.skills[type].cooldown;this.version++;return {};}
+  serialize(){return {saveVersion:1,lastSavedAt:Date.now(),resources:this.resources,buildings:this.buildings.map(({id,type,x,z,rotation,level,hp,maxHp})=>({id,type,x,z,rotation,level,hp,maxHp})),wave:this.wave,territory:this.territory,rally:this.rally,auto:this.auto,battleInterrupted:this.state==='battle'||(this.state==='result'&&!this.result.win),pendingResult:this.state==='result'&&this.result.win?this.result:null};}
+  restore(s){
+    if(!s||s.saveVersion!==1||!Array.isArray(s.buildings)||s.buildings.length>625)throw Error('저장 형식 오류');
+    if(!s.resources||!Object.keys(C.initialResources).every(k=>Number.isFinite(s.resources[k])&&s.resources[k]>=0&&s.resources[k]<=Number.MAX_SAFE_INTEGER))throw Error('자원 오류');
+    const ids=new Set(),occupied=new Set();let keeps=0;
+    for(const b of s.buildings){const d=C.buildings[b.type];if(!d||!Number.isInteger(b.id)||b.id<=0||ids.has(b.id)||![b.x,b.z,b.rotation,b.level].every(Number.isInteger)||b.x<0||b.z<0||b.x+d.size>C.size||b.z+d.size>C.size||b.level<1||b.level>5||!Number.isFinite(b.hp)||!Number.isFinite(b.maxHp)||b.maxHp<=0||b.hp<0||b.hp>b.maxHp)throw Error('건물 오류');ids.add(b.id);if(b.type==='keep')keeps++;for(let z=b.z;z<b.z+d.size;z++)for(let x=b.x;x<b.x+d.size;x++){const i=z*C.size+x;if(occupied.has(i))throw Error('중복 점유');occupied.add(i);}}
+    if(keeps!==1||!Number.isInteger(s.wave)||s.wave<1||s.wave>10||!Number.isInteger(s.territory)||s.territory<7||s.territory>10||!Number.isFinite(s.lastSavedAt))throw Error('진행 오류');
+    this.resources={...s.resources};this.buildings=s.buildings.map(b=>({...b,cooldown:0,target:-1,targetGeneration:0}));this.nextId=Math.max(...s.buildings.map(b=>b.id))+1;this.wave=s.wave;this.territory=s.territory;this.auto=s.auto!==false;
+    if(s.rally&&Number.isFinite(s.rally.x)&&Number.isFinite(s.rally.z)&&s.rally.x>=0&&s.rally.z>=0&&s.rally.x<C.size&&s.rally.z<C.size)this.rally={...s.rally};
+    // Prototype interruption policy: retry the same wave, preserve damage, restore keep only.
+    if(s.battleInterrupted||this.keep.hp<=0)this.keep.hp=this.keep.maxHp;
+    if(s.pendingResult?.win&&s.pendingResult.wave===this.wave)this.wave=Math.min(10,this.wave+1);
+    const elapsed=Math.min(C.offlineCap,Math.max(0,(Date.now()-s.lastSavedAt)/1000));const earned={gold:0,wood:0,stone:0};
+    for(const b of this.buildings)if(b.hp>0){const p=C.buildings[b.type].production;if(p)for(const [r,v]of Object.entries(p))earned[r]+=v*b.level*elapsed;}
+    for(const [r,v] of Object.entries(earned))this.resources[r]+=v;if(elapsed>60)this.offlineReward=earned;
+  }
+}

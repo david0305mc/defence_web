@@ -1,0 +1,5 @@
+{
+  "name": "verdant-keep", "version": "0.1.0", "private": true, "type": "module",
+  "scripts": { "test": "node --test tests/*.test.js", "check": "node --check dist/config.js && node --check dist/simulation.js && node --check dist/game.js", "dev": "python3 -m http.server 4173 --directory dist" },
+  "description": "A touch-friendly Three.js kingdom defence prototype. Three.js 0.180.0 is vendored under MIT."
+}
