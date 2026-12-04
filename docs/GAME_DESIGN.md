@@ -1,14 +1,14 @@
 # 왕국 건설·생존 타워디펜스 — 게임 기획
 
-작성일: 2026-12-03 · 상태: Phase 0 완료, 기능 구현 전
+작성일: 2026-12-03 · 현황 갱신: 2026-12-04 · 상태: 플레이 프로토타입, 전체 MVP 미완료
 
-> 위 상태는 최초 설계 시점의 기록이다. 현재 구현 범위는 [kingdom/README.md](../kingdom/README.md)를 확인한다. 사용자가 제공한 Unity 기반 전체 기획의 27개 항목 정리본은 [ORIGINAL_REQUIREMENTS.md](ORIGINAL_REQUIREMENTS.md)에 보관하며 이후 개발 시 함께 참고한다. 원안 보관은 현재 Three.js 엔진의 전환을 의미하지 않는다.
+> 현재 기능별 구현·검증은 [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)와 [kingdom/README.md](../kingdom/README.md)를 확인한다. 사용자가 제공한 Unity 기반 전체 기획의 27개 항목 정리본은 [ORIGINAL_REQUIREMENTS.md](ORIGINAL_REQUIREMENTS.md)에 보관하며 이후 개발 시 함께 참고한다. 원안 보관은 현재 Three.js 엔진의 전환을 의미하지 않는다.
 
 ## 1. 기준과 변경 범위
 
 사용자가 제공한 「3D 왕국 건설·생존 타워디펜스 프로젝트 개발 요구사항」을 기준으로 한다. 사용자의 후속 요청에 따라 **Unity 대신 Three.js**를 사용한다. 게임 규칙과 MVP 콘텐츠는 유지한다. 이 문서의 ‘제안’은 확정된 밸런스나 출시 정책이 아니다.
 
-현재 작업 공간에는 기존 코드, Unity 프로젝트, 패키지 설정, Git 저장소가 없다. 이번 단계에서는 설계 문서만 작성하며 게임 실행 파일과 의존성은 생성·설치하지 않는다.
+최초 Phase 0 당시에는 기존 코드·Unity 프로젝트·패키지·Git 저장소가 없었다. 이후 `kingdom/`에 Three.js 프로토타입이 추가됐다. 아래 항목은 목표 기획이며 현재 기능의 완료 목록이 아니다. 일꾼·시간 작업·개별 병력·고유 보스 행동·서버 저장 등은 아직 남아 있다.
 
 ## 2. 목적과 플레이 환경
 

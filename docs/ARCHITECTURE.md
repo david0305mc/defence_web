@@ -1,23 +1,25 @@
 # Three.js 시스템 설계
 
-작성일: 2026-12-03 · 상태: Phase 0 설계안, 구현·패키지 설치 없음
+작성일: 2026-12-03 · 현황 갱신: 2026-12-04 · 상태: 목표 설계와 프로토타입 구현 구분
 
 ## 1. 기존 프로젝트 분석 및 기술 전환
 
-작업 공간 `/Users/david/Dev/AISlob/Defence`는 빈 폴더다. 기존 코드·에셋·설정·테스트·패키지 잠금 파일·Git 저장소가 없어 마이그레이션 대상은 없다.
+최초 Phase 0은 빈 작업 공간에서 시작했다. 현재 `/Users/david/Dev/AISlob/Defence_web/kingdom/`에 JavaScript ES modules·Three.js 0.180.0 기반 프로토타입과 Node 테스트가 있다. 아래 계층·폴더·저장 계약은 목표 설계이며 모두 구현된 구조가 아니다.
+
+실제 모듈은 `dist/config.js`(설정), `dist/simulation.js`(규칙·전투·직렬화), `dist/game.js`(구성·View·입력·로컬 저장)다. 시뮬레이션은 Three.js·DOM·네트워크를 import하지 않지만 저장/복원에서 `Date.now()`를 직접 사용하며, UI의 집결지·자동 시작 변경은 명령을 거치지 않는다. 30Hz 고정 Tick·TypedArray·Spatial Grid·InstancedMesh는 구현되어 있으나 비동기 경로 버전·피해 큐·VFX 풀·활성 인덱스 순회·렌더 보간은 미구현이다. 상세 차이는 [현재 구현 점검](IMPLEMENTATION_STATUS.md)을 따른다.
 
 | 기존 Unity 제안 | Three.js 전환안 | 결정 상태 |
 |---|---|---|
 | Unity 6 / URP | Three.js 기반 브라우저 렌더링 | 사용자 지정 |
 | C# / Assembly Definition | TypeScript 모듈 및 import 경계 | 제안 |
 | Jobs / Burst / NativeArray | 고정 Tick + TypedArray, 필요 시 Worker/WASM | 단계적 검증 |
-| GPU Instancing | 종류·재질별 InstancedMesh | 우선 검증 |
-| New Input System | Pointer Events 기반 입력 어댑터 | 제안 |
-| MonoBehaviour / Scene | 명시적 구성 루트, 월드 View와 DOM HUD | 제안 |
+| GPU Instancing | 종류·재질별 InstancedMesh | 적 렌더 구현, 부하 검증 남음 |
+| New Input System | Pointer Events 기반 입력 어댑터 | 이벤트 구현, 어댑터 분리는 남음 |
+| MonoBehaviour / Scene | 명시적 구성 루트, 월드 View와 DOM HUD | game.js에 통합 구현 |
 | UniTask / R3 / VContainer | 기본 언어 기능·명시적 의존성 주입 | 추가 패키지 도입 보류 |
-| Unity Test Framework / Profiler | 규칙 테스트, 브라우저 통합 테스트, 브라우저 성능 추적 | 도구는 Phase 1 선정 |
+| Unity Test Framework / Profiler | Node 규칙 테스트, 브라우저 플레이·성능 추적 | 17개 테스트, 부하 계측은 남음 |
 
-TypeScript, Vite, Three.js와 테스트 도구의 정확한 버전은 착수 시 호환성을 확인하고 잠금 파일에 고정한다. 현재 버전이나 설치 완료를 가정하지 않는다. WebGL 기반 렌더러를 우선 평가하고 WebGPU를 필수 조건으로 두지 않는 안을 제안한다.
+현재는 로컬 vendor의 Three.js 0.180.0, 기본 JavaScript와 Node 기본 테스트 러너를 사용한다. 별도 빌드·TypeScript 검사·패키지 설치 단계는 없다. TypeScript·Vite와 잠금 파일을 사용하는 도구 구성은 후속 제안이며 도입 전에 호환성과 영향을 검토한다. 렌더러는 WebGL 기반이고 WebGPU는 필수 조건이 아니다.
 
 ## 2. 의존성 규칙
 
