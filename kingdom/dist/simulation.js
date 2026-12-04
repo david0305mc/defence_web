@@ -7,7 +7,8 @@ export class MinHeap {
   get size(){return this.nodes.length;}
 }
 export class Kingdom {
-  constructor(save=null){
+  constructor(save=null,{random=Math.random}={}){
+    this.random=random;
     this.resources={...C.initialResources};this.buildings=[];this.nextId=1;this.wave=1;this.territory=C.initialTerritory;
     this.state='preparation';this.preparation=C.preparationSeconds;this.running=false;this.time=0;this.spawnTimer=0;this.spawned=0;this.alive=0;this.kills=0;this.waveKills=0;this.result=null;
     this.cooldowns={meteor:0,repair:0};this.events=[];this.occupancy=new Int32Array(C.size*C.size);this.field=new Float32Array(C.size*C.size);this.directions=new Int32Array(C.size*C.size);this.dirty=true;this.version=0;this.savedVersion=0;
@@ -24,7 +25,7 @@ export class Kingdom {
     for(const z of [7,8,9,10,11]){this.add('wall',6,z);this.add('wall',18,z);}
     this.version++;
   }
-  add(type,x,z,rotation=0){const d=C.buildings[type];const b={id:this.nextId++,type,x,z,rotation,level:1,hp:d.hp,maxHp:d.hp,cooldown:Math.random()*.6,target:-1,targetGeneration:0};this.buildings.push(b);this.dirty=true;return b;}
+  add(type,x,z,rotation=0){const d=C.buildings[type];const b={id:this.nextId++,type,x,z,rotation,level:1,hp:d.hp,maxHp:d.hp,cooldown:this.random()*.6,target:-1,targetGeneration:0};this.buildings.push(b);this.dirty=true;return b;}
   byId(id){return this.buildings.find(b=>b.id===id);}
   cells(b,fn){const s=C.buildings[b.type].size;for(let z=b.z;z<b.z+s;z++)for(let x=b.x;x<b.x+s;x++)fn(x,z);}
   center(b){const s=C.buildings[b.type].size;return {x:b.x+(s-1)/2,z:b.z+(s-1)/2};}
@@ -63,9 +64,9 @@ export class Kingdom {
     }this.dirty=false;
   }
   startWave(){if(this.state!=='preparation'||this.wave>C.maxWaves)return false;this.state='battle';this.result=null;this.spawned=0;this.spawnTimer=0;this.waveKills=0;this.version++;return true;}
-  spawn(boss=false){if(!this.free.length)return false;const i=this.free.pop(),u=this.units;u.active[i]=1;u.boss[i]=boss?1:0;u.generation[i]++;const spread=6+Math.random()*12;
+  spawn(boss=false){if(!this.free.length)return false;const i=this.free.pop(),u=this.units;u.active[i]=1;u.boss[i]=boss?1:0;u.generation[i]++;const spread=6+this.random()*12;
     u.x[i]=this.direction==='서쪽'?1:this.direction==='동쪽'?23:spread;u.z[i]=this.direction==='북쪽'?1:spread;
-    u.maxHp[i]=C.monster.hp*this.waveConfig.hpScale*(boss?16:1);u.hp[i]=u.maxHp[i];u.slow[i]=0;u.attack[i]=0;u.phase[i]=Math.random()*6.28;this.alive++;return true;}
+    u.maxHp[i]=C.monster.hp*this.waveConfig.hpScale*(boss?16:1);u.hp[i]=u.maxHp[i];u.slow[i]=0;u.attack[i]=0;u.phase[i]=this.random()*6.28;this.alive++;return true;}
   indexUnits(){this.head.fill(-1);const u=this.units,s=this.bucketSide;for(let i=0;i<C.capacity;i++)if(u.active[i]){const x=Math.max(0,Math.min(s-1,(u.x[i]/2)|0)),z=Math.max(0,Math.min(s-1,(u.z[i]/2)|0)),b=z*s+x;this.next[i]=this.head[b];this.head[b]=i;}}
   nearby(x,z,r,fn){const s=this.bucketSide,u=this.units;for(let bz=Math.max(0,Math.floor((z-r)/2));bz<=Math.min(s-1,Math.floor((z+r)/2));bz++)for(let bx=Math.max(0,Math.floor((x-r)/2));bx<=Math.min(s-1,Math.floor((x+r)/2));bx++){let i=this.head[bz*s+bx];while(i!==-1){const next=this.next[i];if(u.active[i]&&(u.x[i]-x)**2+(u.z[i]-z)**2<=r*r)fn(i);i=next;}}}
   damageUnit(i,damage){const u=this.units;if(!u.active[i])return;u.hp[i]-=damage;if(u.hp[i]<=0){u.active[i]=0;this.free.push(i);this.alive--;this.kills++;this.waveKills++;this.resources.gold+=C.monster.gold*(u.boss[i]?12:1);if(this.events.length<140)this.events.push({type:'death',x:u.x[i],z:u.z[i],boss:!!u.boss[i]});}}

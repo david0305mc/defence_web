@@ -1,12 +1,14 @@
 import * as THREE from './vendor/three.module.js';
 import {CONFIG as C, BUILD_TYPES} from './config.js';
 import {Kingdom} from './simulation.js';
+import {createSaveStore} from './save-store.js';
+import {createBenchmarkUI} from './benchmark-ui.js';
 
 const $=id=>document.getElementById(id), icon=(name,cls='')=>`<svg class="${cls}"><use href="#i-${name}"/></svg>`;
-const SAVE_KEY='verdant-keep-save-v1', BACKUP_KEY=SAVE_KEY+'-backup';
-let saveFailed=false,loadWarning='',saved=null;
-for(const key of [SAVE_KEY,BACKUP_KEY]){try{const raw=localStorage.getItem(key);if(raw){const parsed=JSON.parse(raw);new Kingdom(parsed);saved=parsed;break;}}catch(e){loadWarning='저장 파일을 읽지 못해 이전 백업을 확인했습니다.';}}
-const sim=new Kingdom(saved);let running=false,paused=false,mode=null,selectedId=0,rotation=0,lastBuildSignature='',lastSelectedSignature='',toastTimer,soundEnabled=false,audioCtx=null;
+const benchmarkMode=new URLSearchParams(location.search).get('benchmark')==='500';
+const saveStore=createSaveStore({enabled:!benchmarkMode,validate:save=>new Kingdom(save)});
+const {saved,warning:loadWarning}=saveStore.load();let saveFailed=false,benchmark=null;
+let sim=new Kingdom(saved);let running=false,paused=false,mode=null,selectedId=0,rotation=0,lastBuildSignature='',lastSelectedSignature='',toastTimer,soundEnabled=false,audioCtx=null;
 let frame=0,last=performance.now(),accumulator=0,lastUI=0,lastSave=0,renderedVersion=-1,lastResult=null;
 const canvas=$('world'),scene=new THREE.Scene();scene.background=new THREE.Color(0xc8d9bd);scene.fog=new THREE.Fog(0xc8d9bd,65,145);
 let renderer;
@@ -149,7 +151,7 @@ $('selected').addEventListener('click',e=>{const a=e.target.closest('[data-actio
 function hover(p){if(!p){ghost.visible=false;marker.visible=false;return;}
   const x=Math.round(p.x),z=Math.round(p.z);if(mode?.type==='build'||mode?.type==='move'){const d=C.buildings[mode.building],s=d.size;ghost.visible=true;ghost.position.set(world(x+(s-1)/2),0,world(z+(s-1)/2));ghostBox.scale.set(s*C.cellSize*.93,1.3,s*C.cellSize*.93);ghostEdges.scale.copy(ghostBox.scale);const error=sim.validate(mode.building,x,z,mode.id||0);const valid=!error&&(mode.type==='move'||sim.affordable(d.cost));ghostBox.material.color.setHex(valid?0xcce7a3:0xd78869);ghostEdges.material.color.setHex(valid?0xeff7ca:0xe9a083);rangeRing.visible=!!d.range;rangeRing.position.set(ghost.position.x,.15,ghost.position.z);rangeRing.scale.setScalar((d.range||1)*C.cellSize);rangeRing.material.color.setHex(valid?0xd5e9a3:0xd58c71);
   }else if(mode?.type==='meteor'){rangeRing.visible=true;rangeRing.position.set(world(p.x),.15,world(p.z));rangeRing.scale.setScalar(C.skills.meteor.radius*C.cellSize);rangeRing.material.color.setHex(0xf1b66d);}else {marker.visible=x>=0&&x<C.size&&z>=0&&z<C.size;marker.position.set(world(x),.13,world(z));}}
-function tap(p){if(!p||!running||paused)return;const x=Math.round(p.x),z=Math.round(p.z);if(x<0||z<0||x>=C.size||z>=C.size){if(mode)toast('지도 안의 빈 땅을 선택해 주세요');return;}
+function tap(p){if(benchmarkMode||!p||!running||paused)return;const x=Math.round(p.x),z=Math.round(p.z);if(x<0||z<0||x>=C.size||z>=C.size){if(mode)toast('지도 안의 빈 땅을 선택해 주세요');return;}
   if(mode?.type==='build'||mode?.type==='move'){const r=mode.type==='build'?sim.build(mode.building,x,z,rotation):sim.move(mode.id,x,z,rotation);if(r.error){toast(r.error);return;}sfx('build');saveGame();if(mode.type==='move'){selectBuilding(r.building);toast('건물을 이동했습니다');}else{toast(`${C.buildings[mode.building].name} 건설 완료`);hover(p);}return;}
   if(mode?.type==='meteor'){const r=sim.skill('meteor',p.x,p.z);if(r.error)toast(r.error);else {setMode(null);saveGame();}return;}
   if(mode?.type==='rally'){if(sim.occupancy[z*C.size+x]){toast('집결지는 빈 땅을 선택해 주세요');return;}sim.rally={x,z};sim.version++;setMode(null);toast('보병 집결지를 변경했습니다');saveGame();return;}
@@ -176,7 +178,7 @@ $('help').onclick=()=>{$('help-dialog').showModal();paused=true;};$('mobile-help
 $('begin').onclick=()=>{$('intro').hidden=true;running=true;sim.running=true;last=performance.now();if(sim.offlineReward)toast(`다시 오신 것을 환영합니다\n오프라인 생산: ${Object.entries(sim.offlineReward).map(([r,v])=>`${C.resources[r]} +${Math.floor(v)}`).join(' · ')}`);else toast(loadWarning||'건물을 탭해 강화하거나 새 방어선을 준비하세요');saveGame();};
 $('continue').onclick=()=>{sim.continue();lastResult=null;$('result').hidden=true;setMode(null);saveGame();};
 window.addEventListener('keydown',e=>{if($('help-dialog').open||!running||paused)return;if(e.key==='Escape'){setMode(null);selectBuilding(null);}if(e.key.toLowerCase()==='q')$('meteor').click();if(e.key.toLowerCase()==='e')$('repair').click();if(e.key.toLowerCase()==='r'&&mode) $('rotate').click();if(/^[1-8]$/.test(e.key))document.querySelector(`[data-type="${BUILD_TYPES[Number(e.key)-1]}"]`).click();});
-function saveGame(){try{const raw=JSON.stringify(sim.serialize()),old=localStorage.getItem(SAVE_KEY);if(old)localStorage.setItem(BACKUP_KEY,old);localStorage.setItem(SAVE_KEY,raw);$('save-status').textContent='이 브라우저에 저장됨';saveFailed=false;lastSave=performance.now();}catch(e){$('save-status').textContent='저장 실패 · 브라우저 저장 공간을 확인하세요';if(!saveFailed){toast('진행 상황을 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.');saveFailed=true;}}}
+function saveGame(){if(benchmarkMode)return;try{saveStore.save(()=>sim.serialize());$('save-status').textContent='이 브라우저에 저장됨';saveFailed=false;lastSave=performance.now();}catch(e){$('save-status').textContent='저장 실패 · 브라우저 저장 공간을 확인하세요';if(!saveFailed){toast('진행 상황을 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.');saveFailed=true;}}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(running)saveGame();}else {last=performance.now();accumulator=0;}});window.addEventListener('pagehide',()=>{if(running)saveGame();});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(running)saveGame();paused=true;$('fatal').hidden=false;$('fatal-message').textContent='그래픽 연결이 중단되었습니다. 저장한 왕국을 다시 불러와 주세요.';});canvas.addEventListener('webglcontextrestored',()=>location.reload());
 function ui(){for(const r of Object.keys(C.initialResources))$(r).textContent=Math.floor(sim.resources[r]).toLocaleString();$('keep-hp').textContent=Math.ceil(sim.keep.hp).toLocaleString();$('keep-bar').style.width=`${sim.keep.hp/sim.keep.maxHp*100}%`;$('keep-bar').style.background=sim.keep.hp/sim.keep.maxHp<.3?'#bb7755':'#6a8b54';$('keep-level').textContent=`Lv.${sim.keep.level}`;
@@ -185,9 +187,14 @@ function ui(){for(const r of Object.keys(C.initialResources))$(r).textContent=Ma
   for(const el of document.querySelectorAll('.build-item'))el.classList.toggle('unaffordable',!sim.affordable(C.buildings[el.dataset.type].cost)||battle);
   updateSelected();if(sim.result&&lastResult!==sim.result){lastResult=sim.result;const r=sim.result;setMode(null);$('result').hidden=false;$('result-label').textContent=r.win?'VICTORY':'THE KINGDOM ENDURES';$('result-title').textContent=r.complete?'변경의 수호자가 되었습니다':r.win?'왕국을 지켜냈습니다':'왕국은 다시 일어섭니다';$('result-copy').textContent=r.complete?'10개의 침공을 모두 막아냈습니다. 왕국을 더 성장시키거나 마지막 방어에 다시 도전하세요.':r.win?`웨이브 ${r.wave} 방어 성공. 자원을 모으고 다음 침공을 준비하세요.`:'성장과 건물은 유지됩니다. 본부를 무료로 복구하고 같은 침공에 다시 도전합니다.';$('result-kills').textContent=r.kills;$('result-gold').textContent=`+${r.reward} G`;$('continue').textContent=r.complete?'왕국으로 돌아가기':r.win?'다음 방어 준비하기':'복구하고 다시 준비하기';saveGame();sfx(r.win?'win':'meteor');}
 }
-function animate(now){requestAnimationFrame(animate);if(document.hidden){last=now;return;}const dt=Math.min(.15,(now-last)/1000);last=now;if(!paused&&running){accumulator+=dt;let ticks=0;while(accumulator>=C.tick&&ticks<5){sim.tick(C.tick);accumulator-=C.tick;ticks++;}if(ticks>=5)accumulator=0;}
+function animate(now){requestAnimationFrame(animate);if(document.hidden){last=now;return;}benchmark?.beforeFrame(now);const rawDt=Math.max(0,(now-last)/1000),dt=Math.min(.15,rawDt);last=now;if(!paused&&(benchmarkMode?benchmark?.active:running)){benchmark?.dropped(Math.max(0,rawDt-dt));accumulator+=dt;let ticks=0;while(accumulator>=C.tick&&ticks<5){if(benchmarkMode)benchmark.tick(C.tick);else sim.tick(C.tick);accumulator-=C.tick;ticks++;}if(ticks>=5){benchmark?.dropped(accumulator);accumulator=0;}}
+  const renderStart=benchmark?.detailed?performance.now():0;
   if(sim.version!==renderedVersion)syncBuildings();if(sim.events.length){for(const e of sim.events)spawnEffect(e);sim.events.length=0;}renderUnits(now/1000);updateEffects(paused?0:dt);for(const f of flags)f.rotation.y=Math.sin(now*.0018+f.position.x)*.12;
-  if(now-lastUI>160){ui();lastUI=now;}if(running&&now-lastSave>7000)saveGame();renderer.render(scene,camera);frame++;
+  if(!benchmarkMode&&now-lastUI>160){ui();lastUI=now;}if(running&&now-lastSave>7000)saveGame();renderer.render(scene,camera);benchmark?.rendered(renderStart?performance.now()-renderStart:0,renderer.info.render);frame++;
+}
+if(benchmarkMode){
+  benchmark=await createBenchmarkUI({replaceSimulation(next){sim=next;accumulator=0;last=performance.now();renderedVersion=-1;cameraFocus.set(0,0,0);zoom=1;resize();},environment(){const gl=renderer.getContext();return {userAgent:navigator.userAgent,platform:navigator.platform,hardwareConcurrency:navigator.hardwareConcurrency,viewport:{width:innerWidth,height:innerHeight},devicePixelRatio,renderPixelRatio:renderer.getPixelRatio(),canvas:{width:canvas.width,height:canvas.height},threeRevision:THREE.REVISION,webglRenderer:gl.getParameter(gl.RENDERER),webglVendor:gl.getParameter(gl.VENDOR),quality:{antialias:true,shadows:'PCFSoftShadowMap',shadowMap:1024,vfx:true},tickHz:30,camera:{zoom,frustum},mobileAcceptance:false};}});
+  window.kingdomBenchmark=()=>benchmark.snapshot();
 }
 syncBuildings();ui();$('loading').hidden=true;requestAnimationFrame(animate);
 // Read-only inspection hook for the local acceptance checks.
