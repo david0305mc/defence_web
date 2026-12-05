@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
 
 // Presentation-only experimental values, independent of damage and save data.
-export const COMBAT_FX = Object.freeze({hitSeconds:.18,recoilSeconds:.26,flashCapacity:192,smokeCapacity:64,ringCapacity:32,projectileCapacity:64,flightMin:.28,flightMax:.48,projectileSize:.24});
+export const COMBAT_FX = Object.freeze({hitSeconds:.18,recoilSeconds:.26,flashCapacity:192,smokeCapacity:64,ringCapacity:32,projectileCapacity:64,flightMin:.28,flightMax:.48,projectileSize:.24,arrowCapacity:96,arrowFlightMin:.20,arrowFlightMax:.36});
 export function hitStrength(time,lastHit){return Math.max(0,Math.min(1,1-(time-lastHit)/COMBAT_FX.hitSeconds));}
 export function recoilDistance(elapsed){return elapsed>=0&&elapsed<COMBAT_FX.recoilSeconds?.22*Math.sin(Math.PI*Math.min(1,elapsed/.045)/2)*Math.max(0,1-elapsed/COMBAT_FX.recoilSeconds):0;}
 
@@ -39,6 +39,48 @@ class Batch {
   clear(){this.count=0;this.freeCount=this.capacity;for(let i=0;i<this.capacity;i++)this.free[i]=this.capacity-1-i;this.mesh.count=0;this.mesh.visible=false;}
 }
 
+// Separate arrow storage keeps a rapid archer volley from taking cannon slots.
+class ArrowBatch {
+  constructor(scene,onImpact){
+    this.onImpact=onImpact;this.count=0;this.peak=0;this.dropped=0;
+    this.shaftGeometry=new THREE.BoxGeometry(.11,.11,.85);
+    this.headGeometry=new THREE.ConeGeometry(.19,.36,4);this.headGeometry.rotateX(Math.PI/2);this.headGeometry.translate(0,0,.54);
+    this.material=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
+    this.shafts=new THREE.InstancedMesh(this.shaftGeometry,this.material,COMBAT_FX.arrowCapacity);
+    this.heads=new THREE.InstancedMesh(this.headGeometry,this.material,COMBAT_FX.arrowCapacity);
+    const shaftColor=new THREE.Color(0xffe09a),headColor=new THREE.Color(0x59301b);
+    for(const mesh of [this.shafts,this.heads]){mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;mesh.count=0;scene.add(mesh);}
+    for(let i=0;i<COMBAT_FX.arrowCapacity;i++){this.shafts.setColorAt(i,shaftColor);this.heads.setColorAt(i,headColor);}
+    this.items=Array.from({length:COMBAT_FX.arrowCapacity},()=>({active:false,newborn:false,age:0,duration:0,mx:0,my:0,mz:0,x:0,z:0,arc:0}));
+    this.transform=new THREE.Object3D();this.forward=new THREE.Vector3(0,0,1);this.direction=new THREE.Vector3();
+  }
+  emit(mx,my,mz,x,z){
+    let p;for(const slot of this.items){if(!slot.active){p=slot;break;}}
+    if(!p){this.dropped++;this.onImpact(x,z);return;}
+    const distance=Math.hypot(x-mx,z-mz);
+    p.active=true;p.newborn=true;p.age=0;p.duration=Math.max(COMBAT_FX.arrowFlightMin,Math.min(COMBAT_FX.arrowFlightMax,distance/28));
+    p.mx=mx;p.my=my;p.mz=mz;p.x=x;p.z=z;p.arc=.25+Math.min(.5,distance*.03);
+    this.count++;this.peak=Math.max(this.peak,this.count);
+  }
+  update(dt){
+    let n=0;
+    for(const p of this.items){
+      if(!p.active)continue;p.age+=p.newborn?0:dt;p.newborn=false;
+      if(p.age>=p.duration){p.active=false;this.count--;this.onImpact(p.x,p.z);continue;}
+      const t=p.age/p.duration,dx=p.x-p.mx,dz=p.z-p.mz;
+      this.transform.position.set(p.mx+dx*t,p.my+(.65-p.my)*t+4*p.arc*t*(1-t),p.mz+dz*t);
+      this.direction.set(dx,.65-p.my+4*p.arc*(1-2*t),dz);
+      if(this.direction.lengthSq()<1e-8)this.direction.set(0,-1,0);else this.direction.normalize();
+      this.transform.quaternion.setFromUnitVectors(this.forward,this.direction);this.transform.updateMatrix();
+      this.shafts.setMatrixAt(n,this.transform.matrix);this.heads.setMatrixAt(n++,this.transform.matrix);
+    }
+    this.shafts.count=n;this.heads.count=n;this.shafts.visible=n>0;this.heads.visible=n>0;
+    if(n){this.shafts.instanceMatrix.needsUpdate=true;this.heads.instanceMatrix.needsUpdate=true;}
+  }
+  clear(){for(const p of this.items)p.active=false;this.count=0;this.shafts.count=0;this.heads.count=0;this.shafts.visible=false;this.heads.visible=false;}
+  dispose(scene){this.clear();scene.remove(this.shafts,this.heads);this.shafts.dispose();this.heads.dispose();this.shaftGeometry.dispose();this.headGeometry.dispose();this.material.dispose();}
+}
+
 export class CombatEffects {
   constructor(scene){
     this.scene=scene;
@@ -57,6 +99,7 @@ export class CombatEffects {
     const tailColor=new THREE.Color(0xffd98a);for(let i=0;i<COMBAT_FX.projectileCapacity*3;i++)this.tails.setColorAt(i,tailColor);
     this.projectiles=Array.from({length:COMBAT_FX.projectileCapacity},()=>({active:false,newborn:false,age:0,duration:0,mx:0,my:0,mz:0,x:0,z:0,arc:0,radius:0}));
     this.projectileTransform=new THREE.Object3D();this.projectileCount=0;this.projectilePeak=0;this.projectileDropped=0;
+    this.arrows=new ArrowBatch(scene,(x,z)=>this.arrowImpact(x,z));this.arrowShots=0;
     this.enabled=true;this.shots=0;this.omittedDeaths=0;
   }
   cannon(mx,my,mz,x,z,radius){
@@ -75,6 +118,11 @@ export class CombatEffects {
     this.ring.emit(x,.13,z,0,0,0,radius*.55,.34,0xe7ae55,.85);
     for(let i=0;i<6;i++){const a=i*Math.PI/3,c=Math.cos(a),s=Math.sin(a);this.flash.emit(x,.5,z,c*2,1.3+(i%2)*.5,s*2,.09,.28,0xffbd59,0,6);}
     for(let i=0;i<3;i++){const a=i*Math.PI*2/3;this.smoke.emit(x+Math.cos(a)*.22,.3,z+Math.sin(a)*.22,Math.cos(a)*.55,.6,Math.sin(a)*.55,.32,.55,0xb9ab8e,2);}
+  }
+  arrow(mx,my,mz,x,z){if(!this.enabled)return;this.arrowShots++;this.arrows.emit(mx,my,mz,x,z);}
+  arrowImpact(x,z){
+    this.flash.emit(x,.7,z,0,0,0,.23,.14,0xfff4be,.6);
+    for(let i=0;i<3;i++){const a=i*Math.PI*2/3;this.flash.emit(x,.65,z,Math.cos(a)*1.6,.8,Math.sin(a)*1.6,.08,.20,0xffd078,0,4);}
   }
   death(x,z,boss=false){
     if(!this.enabled)return;
@@ -99,8 +147,8 @@ export class CombatEffects {
     this.shells.count=core;this.tails.count=tail;this.shells.visible=core>0;this.tails.visible=tail>0;
     if(core){this.shells.instanceMatrix.needsUpdate=true;this.tails.instanceMatrix.needsUpdate=true;}
   }
-  update(dt){this.updateProjectiles(dt);this.flash.update(dt);this.smoke.update(dt);this.ring.update(dt);}
-  clear(){this.flash.clear();this.smoke.clear();this.ring.clear();for(const p of this.projectiles)p.active=false;this.projectileCount=0;this.shells.count=0;this.tails.count=0;this.shells.visible=false;this.tails.visible=false;}
-  stats(){return {enabled:this.enabled,shots:this.shots,active:this.flash.count+this.smoke.count+this.ring.count+this.projectileCount,peak:{flash:this.flash.peak,smoke:this.smoke.peak,ring:this.ring.peak,projectiles:this.projectilePeak},dropped:this.flash.dropped+this.smoke.dropped+this.ring.dropped+this.projectileDropped,omittedDeaths:this.omittedDeaths,capacity:COMBAT_FX.flashCapacity+COMBAT_FX.smokeCapacity+COMBAT_FX.ringCapacity+COMBAT_FX.projectileCapacity,batches:5,geometries:2,materials:3};}
-  dispose(){this.clear();for(const mesh of [this.flash.mesh,this.smoke.mesh,this.ring.mesh,this.shells,this.tails]){this.scene.remove(mesh);mesh.dispose();}this.geometry.dispose();this.ringGeometry.dispose();this.glow.dispose();this.dust.dispose();this.shellMaterial.dispose();}
+  update(dt){this.updateProjectiles(dt);this.arrows.update(dt);this.flash.update(dt);this.smoke.update(dt);this.ring.update(dt);}
+  clear(){this.flash.clear();this.smoke.clear();this.ring.clear();this.arrows.clear();for(const p of this.projectiles)p.active=false;this.projectileCount=0;this.shells.count=0;this.tails.count=0;this.shells.visible=false;this.tails.visible=false;}
+  stats(){return {enabled:this.enabled,shots:this.shots,arrowShots:this.arrowShots,active:this.flash.count+this.smoke.count+this.ring.count+this.projectileCount+this.arrows.count,peak:{flash:this.flash.peak,smoke:this.smoke.peak,ring:this.ring.peak,projectiles:this.projectilePeak,arrows:this.arrows.peak},dropped:this.flash.dropped+this.smoke.dropped+this.ring.dropped+this.projectileDropped+this.arrows.dropped,omittedDeaths:this.omittedDeaths,capacity:COMBAT_FX.flashCapacity+COMBAT_FX.smokeCapacity+COMBAT_FX.ringCapacity+COMBAT_FX.projectileCapacity+COMBAT_FX.arrowCapacity,batches:7,geometries:4,materials:4};}
+  dispose(){this.clear();this.arrows.dispose(this.scene);for(const mesh of [this.flash.mesh,this.smoke.mesh,this.ring.mesh,this.shells,this.tails]){this.scene.remove(mesh);mesh.dispose();}this.geometry.dispose();this.ringGeometry.dispose();this.glow.dispose();this.dust.dispose();this.shellMaterial.dispose();}
 }

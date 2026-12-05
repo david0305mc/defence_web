@@ -119,6 +119,7 @@ function renderUnits(t){const u=sim.units;let count=0;for(let i=0;i<capacity;i++
 }
 function updateCannons(){for(const view of buildingViews.values()){const c=view.userData.cannon;if(c)c.barrel.position.z=-.25+recoilDistance(visualTime-c.firedAt);}}
 function spawnEffect(e){
+  if(e.type==='shot'&&e.kind==='archer'){combatFx.arrow(world(e.from.x),2.3,world(e.from.z),world(e.x),world(e.z));return;}
   if(e.type==='shot'&&e.kind==='cannon'){
     const view=buildingViews.get(e.buildingId),c=view?.userData.cannon;
     if(c){c.turret.rotation.y=Math.atan2(world(e.x)-view.position.x,world(e.z)-view.position.z)-Math.PI-view.rotation.y;c.firedAt=visualTime;c.barrel.position.z=-.25;view.updateMatrixWorld(true);c.muzzle.getWorldPosition(muzzlePoint);}

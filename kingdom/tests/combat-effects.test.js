@@ -24,7 +24,7 @@ test('a mass casualty cannon volley retains its firing event and source building
 test('effects stay bounded and reuse geometry, materials and slots across bursts',()=>{
   const scene=new THREE.Scene(),fx=new CombatEffects(scene),geometry=fx.flash.mesh.geometry,material=fx.flash.mesh.material;
   for(let i=0;i<1000;i++){fx.cannon(0,1.5,0,4,4,2.32);fx.death(4,4);}
-  assert.ok(fx.stats().active<=fx.stats().capacity);assert.equal(scene.children.length,5);assert.ok(fx.stats().dropped>0);
+  assert.ok(fx.stats().active<=fx.stats().capacity);assert.equal(scene.children.length,7);assert.ok(fx.stats().dropped>0);
   fx.update(1/60);for(let i=0;i<50;i++)fx.update(1/30);
   assert.equal(fx.stats().active,0);fx.cannon(0,1.5,0,4,4,2.32);fx.update(1/60);
   assert.ok(fx.stats().active>0);assert.equal(fx.flash.mesh.geometry,geometry);assert.equal(fx.flash.mesh.material,material);
@@ -36,13 +36,15 @@ test('new effects survive their first frame and recoil returns to rest',()=>{
   assert.equal(recoilDistance(-1),0);assert.ok(recoilDistance(.04)>0);assert.equal(recoilDistance(COMBAT_FX.recoilSeconds),0);fx.dispose();
 });
 test('disabling or saturating presentation does not alter combat, resources or rewards',()=>{
-  const a=new BattleFixture('splash',7),b=new BattleFixture('splash',7),fx=new CombatEffects(new THREE.Scene());
+  for(const scenario of ['splash','archer']){
+  const a=new BattleFixture(scenario,7),b=new BattleFixture(scenario,7),fx=new CombatEffects(new THREE.Scene());
   for(let tick=0;tick<600;tick++){
     a.tick();b.tick();fx.enabled=tick%2===0;
-    for(const e of a.sim.events){if(e.kind==='cannon')fx.cannon(e.from.x,1,e.from.z,e.x,e.z,2);if(e.type==='death')fx.death(e.x,e.z);}
+    for(const e of a.sim.events){if(e.kind==='cannon')fx.cannon(e.from.x,1,e.from.z,e.x,e.z,2);if(e.kind==='archer')fx.arrow(e.from.x,2.3,e.from.z,e.x,e.z);if(e.type==='death')fx.death(e.x,e.z);}
     fx.update(1/30);a.sim.events.length=0;b.sim.events.length=0;
   }
   assert.deepEqual(a.sim.units,b.sim.units);assert.deepEqual(a.sim.resources,b.sim.resources);assert.equal(a.sim.kills,b.sim.kills);fx.dispose();
+  }
 });
 test('a visible cannon shell travels from muzzle to impact with a trailing arc',()=>{
   const fx=new CombatEffects(new THREE.Scene()),matrix=new THREE.Matrix4(),position=new THREE.Vector3();
@@ -57,6 +59,26 @@ test('a visible cannon shell travels from muzzle to impact with a trailing arc',
   assert.equal(fx.projectileCount,0);assert.equal(fx.shells.count,0);assert.equal(fx.ring.count,1);
   assert.equal(fx.ring.items[fx.ring.active[0]].x,8);
   fx.cannon(0,1,0,2,2,2);fx.clear();fx.update(1);assert.equal(fx.stats().active,0);fx.dispose();
+});
+
+test('arrows face their flight direction and produce a small impact only on arrival',()=>{
+  const fx=new CombatEffects(new THREE.Scene()),matrix=new THREE.Matrix4(),position=new THREE.Vector3(),direction=new THREE.Vector3();
+  fx.arrow(0,2.3,0,8,0);fx.update(.15);assert.equal(fx.arrows.shafts.count,1);assert.equal(fx.flash.count,0);
+  const p=fx.arrows.items.find(p=>p.active);fx.update(p.duration/2);
+  fx.arrows.heads.getMatrixAt(0,matrix);position.setFromMatrixPosition(matrix);direction.set(0,0,1).transformDirection(matrix);
+  assert.ok(Math.abs(position.x-4)<.001);assert.ok(direction.x>.9);assert.ok(direction.y<0);
+  fx.update(p.duration/2+.001);assert.equal(fx.arrows.count,0);assert.equal(fx.flash.count,4);assert.equal(fx.ring.count,0);
+  fx.update(1);assert.equal(fx.stats().active,0);fx.dispose();
+});
+
+test('arrow volleys reuse a bounded pool without consuming cannon capacity or leaving stale impacts',()=>{
+  const scene=new THREE.Scene(),fx=new CombatEffects(scene),geometry=fx.arrows.heads.geometry;
+  for(let i=0;i<500;i++)fx.arrow(0,2.3,0,5,5);
+  assert.equal(fx.arrows.count,COMBAT_FX.arrowCapacity);assert.equal(fx.arrows.dropped,500-COMBAT_FX.arrowCapacity);
+  fx.cannon(0,1,0,5,5,2);assert.equal(fx.projectileCount,1);assert.ok(fx.stats().active<=fx.stats().capacity);
+  fx.clear();fx.update(1);assert.equal(fx.stats().active,0);
+  fx.arrow(0,2.3,0,0,0);fx.update(.15);assert.ok(Array.from(fx.arrows.heads.instanceMatrix.array).every(Number.isFinite));
+  assert.equal(fx.arrows.heads.geometry,geometry);fx.dispose();assert.equal(scene.children.length,0);
 });
 
 test('cannon audio rate limits voices, disconnects them and obeys mute',()=>{
