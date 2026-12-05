@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from '../dist/vendor/three.module.js';
+import {CombatEffects,COMBAT_FX,hitStrength,recoilDistance} from '../dist/combat-effects.js';
+import {CannonAudio} from '../dist/combat-audio.js';
+import {Kingdom} from '../dist/simulation.js';
+import {BattleFixture} from '../dist/benchmark.js';
+
+test('damage feedback records the hit and resets when the enemy slot is reused',()=>{
+  const s=new Kingdom();s.spawn();const i=s.units.active.findIndex(Boolean);s.time=10;s.damageUnit(i,1);
+  assert.equal(s.units.lastHit[i],10);assert.equal(hitStrength(10,s.units.lastHit[i]),1);
+  assert.equal(hitStrength(10.3,s.units.lastHit[i]),0);
+  s.damageUnit(i,99999);s.spawn();assert.equal(s.units.lastHit[i],-1);assert.equal(hitStrength(10,s.units.lastHit[i]),0);
+  assert.ok(!JSON.stringify(s.serialize()).includes('lastHit'));
+});
+test('a mass casualty cannon volley retains its firing event and source building',()=>{
+  const f=new BattleFixture('splash'),s=f.sim;s.events.length=0;
+  for(let i=0;i<500;i++){s.units.x[i]=10;s.units.z[i]=7;s.units.hp[i]=1;}
+  for(const b of s.buildings)b.cooldown=0;
+  s.tick(1/30);
+  assert.ok(s.kills>100);assert.ok(s.events.length<=140);
+  const shot=s.events.find(e=>e.kind==='cannon');assert.ok(shot);assert.equal(s.byId(shot.buildingId).type,'cannon');
+});
+test('effects stay bounded and reuse geometry, materials and slots across bursts',()=>{
+  const scene=new THREE.Scene(),fx=new CombatEffects(scene),geometry=fx.flash.mesh.geometry,material=fx.flash.mesh.material;
+  for(let i=0;i<1000;i++){fx.cannon(0,1.5,0,4,4,2.32);fx.death(4,4);}
+  assert.ok(fx.stats().active<=fx.stats().capacity);assert.equal(scene.children.length,3);assert.ok(fx.stats().dropped>0);
+  fx.update(1/60);for(let i=0;i<50;i++)fx.update(1/30);
+  assert.equal(fx.stats().active,0);fx.cannon(0,1.5,0,4,4,2.32);fx.update(1/60);
+  assert.ok(fx.stats().active>0);assert.equal(fx.flash.mesh.geometry,geometry);assert.equal(fx.flash.mesh.material,material);
+  fx.clear();assert.equal(fx.stats().active,0);assert.equal(fx.flash.mesh.count,0);fx.dispose();assert.equal(scene.children.length,0);
+});
+test('new effects survive their first frame and recoil returns to rest',()=>{
+  const fx=new CombatEffects(new THREE.Scene());fx.cannon(0,1.5,0,0,0,2.32);fx.update(.15);
+  assert.ok(fx.flash.mesh.count>0);assert.ok(Array.from(fx.flash.mesh.instanceMatrix.array).every(Number.isFinite));
+  assert.equal(recoilDistance(-1),0);assert.ok(recoilDistance(.04)>0);assert.equal(recoilDistance(COMBAT_FX.recoilSeconds),0);fx.dispose();
+});
+test('disabling or saturating presentation does not alter combat, resources or rewards',()=>{
+  const a=new BattleFixture('splash',7),b=new BattleFixture('splash',7),fx=new CombatEffects(new THREE.Scene());
+  for(let tick=0;tick<600;tick++){
+    a.tick();b.tick();fx.enabled=tick%2===0;
+    for(const e of a.sim.events){if(e.kind==='cannon')fx.cannon(e.from.x,1,e.from.z,e.x,e.z,2);if(e.type==='death')fx.death(e.x,e.z);}
+    fx.update(1/30);a.sim.events.length=0;b.sim.events.length=0;
+  }
+  assert.deepEqual(a.sim.units,b.sim.units);assert.deepEqual(a.sim.resources,b.sim.resources);assert.equal(a.sim.kills,b.sim.kills);fx.dispose();
+});
+test('cannon audio rate limits voices, disconnects them and obeys mute',()=>{
+  const parameter=()=>({setValueAtTime(v){this.value=v;},exponentialRampToValueAtTime(v){this.value=v;},cancelScheduledValues(){}});
+  const nodes=[];const node=()=>{const n={frequency:parameter(),gain:parameter(),connect(){},disconnect(){this.disconnected=true;},start(){},stop(){}};nodes.push(n);return n;};
+  const c={sampleRate:100,currentTime:0,state:'running',createBuffer:()=>({getChannelData:()=>new Float32Array(20)}),createOscillator:node,createGain:node,createBufferSource:node,createBiquadFilter:node,destination:{}};
+  const audio=new CannonAudio(c);assert.ok(audio.play());assert.equal(audio.play(),false);
+  for(let i=1;i<4;i++){c.currentTime=i*.1;assert.ok(audio.play());}c.currentTime=1;assert.equal(audio.play(),false);
+  audio.stop();for(const v of audio.voices){assert.equal(v.gain.gain.value,0);assert.equal(v.noiseGain.gain.value,0);}
+  for(const v of [...audio.voices])v.bass.onended();assert.equal(audio.active,0);assert.ok(nodes.every(n=>n.disconnected));
+  c.state='suspended';assert.equal(audio.play(),false);
+});

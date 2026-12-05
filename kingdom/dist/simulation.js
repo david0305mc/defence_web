@@ -12,7 +12,7 @@ export class Kingdom {
     this.resources={...C.initialResources};this.buildings=[];this.nextId=1;this.wave=1;this.territory=C.initialTerritory;
     this.state='preparation';this.preparation=C.preparationSeconds;this.running=false;this.time=0;this.spawnTimer=0;this.spawned=0;this.alive=0;this.kills=0;this.waveKills=0;this.result=null;
     this.cooldowns={meteor:0,repair:0};this.events=[];this.occupancy=new Int32Array(C.size*C.size);this.field=new Float32Array(C.size*C.size);this.directions=new Int32Array(C.size*C.size);this.dirty=true;this.version=0;this.savedVersion=0;
-    this.units={};for(const k of ['x','z','hp','maxHp','slow','attack','phase'])this.units[k]=new Float32Array(C.capacity);
+    this.units={};for(const k of ['x','z','hp','maxHp','slow','attack','phase','lastHit'])this.units[k]=new Float32Array(C.capacity);
     this.units.active=new Uint8Array(C.capacity);this.units.boss=new Uint8Array(C.capacity);this.units.generation=new Uint32Array(C.capacity);
     this.free=Array.from({length:C.capacity},(_,i)=>C.capacity-1-i);
     this.bucketSide=Math.ceil(C.size/2);this.head=new Int32Array(this.bucketSide**2);this.next=new Int32Array(C.capacity);
@@ -66,10 +66,10 @@ export class Kingdom {
   startWave(){if(this.state!=='preparation'||this.wave>C.maxWaves)return false;this.state='battle';this.result=null;this.spawned=0;this.spawnTimer=0;this.waveKills=0;this.version++;return true;}
   spawn(boss=false){if(!this.free.length)return false;const i=this.free.pop(),u=this.units;u.active[i]=1;u.boss[i]=boss?1:0;u.generation[i]++;const spread=6+this.random()*12;
     u.x[i]=this.direction==='서쪽'?1:this.direction==='동쪽'?23:spread;u.z[i]=this.direction==='북쪽'?1:spread;
-    u.maxHp[i]=C.monster.hp*this.waveConfig.hpScale*(boss?16:1);u.hp[i]=u.maxHp[i];u.slow[i]=0;u.attack[i]=0;u.phase[i]=this.random()*6.28;this.alive++;return true;}
+    u.maxHp[i]=C.monster.hp*this.waveConfig.hpScale*(boss?16:1);u.hp[i]=u.maxHp[i];u.lastHit[i]=-1;u.slow[i]=0;u.attack[i]=0;u.phase[i]=this.random()*6.28;this.alive++;return true;}
   indexUnits(){this.head.fill(-1);const u=this.units,s=this.bucketSide;for(let i=0;i<C.capacity;i++)if(u.active[i]){const x=Math.max(0,Math.min(s-1,(u.x[i]/2)|0)),z=Math.max(0,Math.min(s-1,(u.z[i]/2)|0)),b=z*s+x;this.next[i]=this.head[b];this.head[b]=i;}}
   nearby(x,z,r,fn){const s=this.bucketSide,u=this.units;for(let bz=Math.max(0,Math.floor((z-r)/2));bz<=Math.min(s-1,Math.floor((z+r)/2));bz++)for(let bx=Math.max(0,Math.floor((x-r)/2));bx<=Math.min(s-1,Math.floor((x+r)/2));bx++){let i=this.head[bz*s+bx];while(i!==-1){const next=this.next[i];if(u.active[i]&&(u.x[i]-x)**2+(u.z[i]-z)**2<=r*r)fn(i);i=next;}}}
-  damageUnit(i,damage){const u=this.units;if(!u.active[i])return;u.hp[i]-=damage;if(u.hp[i]<=0){u.active[i]=0;this.free.push(i);this.alive--;this.kills++;this.waveKills++;this.resources.gold+=C.monster.gold*(u.boss[i]?12:1);if(this.events.length<140)this.events.push({type:'death',x:u.x[i],z:u.z[i],boss:!!u.boss[i]});}}
+  damageUnit(i,damage){const u=this.units;if(!u.active[i])return;if(damage>0)u.lastHit[i]=this.time;u.hp[i]-=damage;if(u.hp[i]<=0){u.active[i]=0;this.free.push(i);this.alive--;this.kills++;this.waveKills++;this.resources.gold+=C.monster.gold*(u.boss[i]?12:1);if(this.events.length<100)this.events.push({type:'death',x:u.x[i],z:u.z[i],boss:!!u.boss[i]});}}
   damageBuilding(b,damage){if(b.hp<=0)return;b.hp=Math.max(0,b.hp-damage);if(b.hp===0){this.rebuildOccupancy();this.version++;this.events.push({type:'ruin',...this.center(b)});}}
   tick(dt){
     this.time+=dt;if(!this.running||this.state==='result')return;
@@ -105,7 +105,7 @@ export class Kingdom {
       if(target<0||!u.active[target]||u.generation[target]!==b.targetGeneration||(u.x[target]-p.x)**2+(u.z[target]-p.z)**2>range**2){target=-1;let closest=Infinity;this.nearby(p.x,p.z,range,i=>{const dist=(u.x[i]-12)**2+(u.z[i]-12)**2;if(dist<closest){closest=dist;target=i;}});}
       if(target<0){b.cooldown=.12;continue;}b.target=target;b.targetGeneration=u.generation[target];b.cooldown=d.interval;const x=u.x[target],z=u.z[target];
       const damage=d.damage*(1+(b.level-1)*.45);if(d.splash)this.nearby(x,z,d.splash,i=>{this.damageUnit(i,damage);if(u.active[i]&&d.slow)u.slow[i]=d.slowDuration;});else this.damageUnit(target,damage);
-      if(this.events.length<140)this.events.push({type:'shot',kind:b.type,from:p,x,z});
+      if(this.events.length<140)this.events.push({type:'shot',kind:b.type,buildingId:b.id,from:p,x,z});
     }
     if(this.keep.hp<=0)this.finish(false);else if(this.spawned>=w.count+(w.boss?1:0)&&this.alive===0)this.finish(true);
   }

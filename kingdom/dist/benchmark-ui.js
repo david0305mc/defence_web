@@ -21,7 +21,7 @@ export async function createBenchmarkUI({replaceSimulation,environment}) {
   let env=null,drawCalls={min:Infinity,max:0},triangles={min:Infinity,max:0},pathBase=null,originalTick=null;
   $('bench-start').disabled=true;
   const sourceHashes={};
-  try{await Promise.all(['config.js','simulation.js','game.js','benchmark.js','benchmark-ui.js','save-store.js','style.css','index.html'].map(async file=>{const response=await fetch(new URL(file,import.meta.url),{cache:'no-store'});if(!response.ok)throw Error(file);const digest=await crypto.subtle.digest('SHA-256',await response.arrayBuffer());sourceHashes[file]=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');}));}
+  try{await Promise.all(['config.js','simulation.js','game.js','benchmark.js','benchmark-ui.js','save-store.js','combat-effects.js','combat-audio.js','style.css','index.html'].map(async file=>{const response=await fetch(new URL(file,import.meta.url),{cache:'no-store'});if(!response.ok)throw Error(file);const digest=await crypto.subtle.digest('SHA-256',await response.arrayBuffer());sourceHashes[file]=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');}));}
   catch{$('bench-status').textContent='소스 지문을 읽지 못했습니다. 새로고침 후 다시 시도하세요';return {active:false,detailed:false,beforeFrame(){},rendered(){},snapshot(){return {phase:'error',results:[]};}};}
   $('bench-start').disabled=false;
   const active=()=>phase==='warmup'||phase==='recording';
