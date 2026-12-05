@@ -24,7 +24,7 @@ test('a mass casualty cannon volley retains its firing event and source building
 test('effects stay bounded and reuse geometry, materials and slots across bursts',()=>{
   const scene=new THREE.Scene(),fx=new CombatEffects(scene),geometry=fx.flash.mesh.geometry,material=fx.flash.mesh.material;
   for(let i=0;i<1000;i++){fx.cannon(0,1.5,0,4,4,2.32);fx.death(4,4);}
-  assert.ok(fx.stats().active<=fx.stats().capacity);assert.equal(scene.children.length,3);assert.ok(fx.stats().dropped>0);
+  assert.ok(fx.stats().active<=fx.stats().capacity);assert.equal(scene.children.length,5);assert.ok(fx.stats().dropped>0);
   fx.update(1/60);for(let i=0;i<50;i++)fx.update(1/30);
   assert.equal(fx.stats().active,0);fx.cannon(0,1.5,0,4,4,2.32);fx.update(1/60);
   assert.ok(fx.stats().active>0);assert.equal(fx.flash.mesh.geometry,geometry);assert.equal(fx.flash.mesh.material,material);
@@ -44,6 +44,21 @@ test('disabling or saturating presentation does not alter combat, resources or r
   }
   assert.deepEqual(a.sim.units,b.sim.units);assert.deepEqual(a.sim.resources,b.sim.resources);assert.equal(a.sim.kills,b.sim.kills);fx.dispose();
 });
+test('a visible cannon shell travels from muzzle to impact with a trailing arc',()=>{
+  const fx=new CombatEffects(new THREE.Scene()),matrix=new THREE.Matrix4(),position=new THREE.Vector3();
+  fx.cannon(0,1.5,0,8,0,2);fx.update(.15);
+  assert.equal(fx.shells.count,1);assert.equal(fx.tails.count,3);assert.equal(fx.ring.count,0);
+  fx.shells.getMatrixAt(0,matrix);position.setFromMatrixPosition(matrix);assert.equal(position.x,0);
+  const p=fx.projectiles.find(p=>p.active),half=p.duration/2;
+  fx.update(half);fx.shells.getMatrixAt(0,matrix);position.setFromMatrixPosition(matrix);
+  assert.ok(Math.abs(position.x-4)<.001);assert.ok(position.y>1.5);
+  const tailPosition=new THREE.Vector3();fx.tails.getMatrixAt(0,matrix);tailPosition.setFromMatrixPosition(matrix);assert.ok(tailPosition.x<position.x);
+  assert.equal(fx.ring.count,0);fx.update(half+.001);
+  assert.equal(fx.projectileCount,0);assert.equal(fx.shells.count,0);assert.equal(fx.ring.count,1);
+  assert.equal(fx.ring.items[fx.ring.active[0]].x,8);
+  fx.cannon(0,1,0,2,2,2);fx.clear();fx.update(1);assert.equal(fx.stats().active,0);fx.dispose();
+});
+
 test('cannon audio rate limits voices, disconnects them and obeys mute',()=>{
   const parameter=()=>({setValueAtTime(v){this.value=v;},exponentialRampToValueAtTime(v){this.value=v;},cancelScheduledValues(){}});
   const nodes=[];const node=()=>{const n={frequency:parameter(),gain:parameter(),connect(){},disconnect(){this.disconnected=true;},start(){},stop(){}};nodes.push(n);return n;};
