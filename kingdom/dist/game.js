@@ -5,6 +5,7 @@ import {createSaveStore} from './save-store.js';
 import {createBenchmarkUI} from './benchmark-ui.js';
 import {CombatEffects,hitStrength,recoilDistance} from './combat-effects.js';
 import {CannonAudio} from './combat-audio.js';
+import {CombatOverlay} from './combat-overlay.js';
 
 const $=id=>document.getElementById(id), icon=(name,cls='')=>`<svg class="${cls}"><use href="#i-${name}"/></svg>`;
 const benchmarkMode=new URLSearchParams(location.search).get('benchmark')==='500';
@@ -21,6 +22,7 @@ scene.add(new THREE.HemisphereLight(0xf8f4d9,0x617b56,2.5));const sun=new THREE.
 const groundMat=new THREE.MeshStandardMaterial({color:0x8fae6a,roughness:1}),mats=new Map(),buildingViews=new Map(),flags=[],effects=[];
 const temp=new THREE.Object3D(),color=new THREE.Color(),raycaster=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),pointer=new THREE.Vector2(),intersection=new THREE.Vector3();
 const world=v=>(v-12)*C.cellSize;
+const combatOverlay=new CombatOverlay($('combat-overlay'));
 const combatFx=new CombatEffects(scene),muzzlePoint=new THREE.Vector3();let visualTime=0;
 function mat(c){if(!mats.has(c))mats.set(c,new THREE.MeshStandardMaterial({color:c,roughness:.88}));return mats.get(c);}
 function mesh(parent,geo,c,x=0,y=0,z=0,shadow=true){const m=new THREE.Mesh(geo,typeof c==='number'?mat(c):c);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;parent.add(m);return m;}
@@ -143,7 +145,7 @@ function spawnEffect(e){
   }scene.add(obj);effects.push({obj,life,total:life,type:e.type});
 }
 function updateEffects(dt){for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;const t=1-e.life/e.total;if(e.type==='meteor'){e.obj.userData.core.position.y=6*(1-Math.min(1,t*2));e.obj.userData.trail.position.y=7.4*(1-Math.min(1,t*2));if(t>.48&&!e.exploded){e.exploded=true;spawnEffect({type:'burst',x:e.obj.position.x/C.cellSize+12,z:e.obj.position.z/C.cellSize+12,color:0xffcb78});}e.obj.scale.setScalar(t>.5?Math.max(0,1-(t-.5)*2):1);}else if(e.type==='repair'||e.type==='burst'){e.obj.scale.setScalar(1+t*(e.type==='repair'?12:3));e.obj.material.opacity=(1-t)*.8;}else if(e.obj.material){e.obj.material.opacity=(1-t)*.7;}if(e.life<=0){scene.remove(e.obj);e.obj.traverse(o=>{o.geometry?.dispose();if(o.material&&!Array.isArray(o.material)&&!Array.from(mats.values()).includes(o.material))o.material.dispose();});effects.splice(i,1);}}}
-function resize(){const w=innerWidth,h=innerHeight,aspect=w/h;renderer.setSize(w,h,false);frustum=aspect<.8?25:aspect>1.6?23:25;camera.left=-frustum*aspect;camera.right=frustum*aspect;camera.top=frustum;camera.bottom=-frustum;camera.zoom=zoom;camera.updateProjectionMatrix();positionCamera();}
+function resize(){const w=innerWidth,h=innerHeight,aspect=w/h;renderer.setSize(w,h,false);combatOverlay.resize(w,h,devicePixelRatio);frustum=aspect<.8?25:aspect>1.6?23:25;camera.left=-frustum*aspect;camera.right=frustum*aspect;camera.top=frustum;camera.bottom=-frustum;camera.zoom=zoom;camera.updateProjectionMatrix();positionCamera();}
 function positionCamera(){camera.position.copy(cameraFocus).add(new THREE.Vector3(30,37,34));camera.lookAt(cameraFocus);camera.updateMatrixWorld();}
 resize();window.addEventListener('resize',resize);
 function groundAt(clientX,clientY){const r=canvas.getBoundingClientRect();pointer.set((clientX-r.left)/r.width*2-1,-(clientY-r.top)/r.height*2+1);raycaster.setFromCamera(pointer,camera);if(!raycaster.ray.intersectPlane(plane,intersection))return null;return {x:intersection.x/C.cellSize+12,z:intersection.z/C.cellSize+12};}
@@ -186,9 +188,10 @@ $('meteor').onclick=()=>{if(sim.state!=='battle'){toast('메테오는 전투 중
 $('repair').onclick=()=>{const r=sim.skill('repair');if(r.error)toast(r.error);else{toast('왕국의 건물 체력을 회복했습니다');saveGame();}};
 $('rally').onclick=()=>setMode(mode?.type==='rally'?null:{type:'rally'});
 $('sound').onclick=()=>{soundEnabled=!soundEnabled;if(!soundEnabled)cannonAudio?.stop();$('sound').querySelector('span').hidden=soundEnabled;$('sound').setAttribute('aria-label',soundEnabled?'소리 끄기':'소리 켜기');sfx('build');toast(soundEnabled?'효과음 켜짐':'효과음 꺼짐');};
+$('damage-numbers').onchange=()=>combatOverlay.model.setNumbersEnabled($('damage-numbers').checked);
 $('help').onclick=()=>{$('help-dialog').showModal();paused=true;};$('mobile-help').onclick=$('help').onclick;$('close-help').onclick=()=>$('help-dialog').close();$('help-dialog').addEventListener('close',()=>{paused=false;last=performance.now();});
 $('begin').onclick=()=>{$('intro').hidden=true;running=true;sim.running=true;last=performance.now();if(sim.offlineReward)toast(`다시 오신 것을 환영합니다\n오프라인 생산: ${Object.entries(sim.offlineReward).map(([r,v])=>`${C.resources[r]} +${Math.floor(v)}`).join(' · ')}`);else toast(loadWarning||'건물을 탭해 강화하거나 새 방어선을 준비하세요');saveGame();};
-$('continue').onclick=()=>{sim.continue();lastResult=null;$('result').hidden=true;setMode(null);saveGame();};
+$('continue').onclick=()=>{combatOverlay.clear();sim.damageFeed.clear();sim.continue();lastResult=null;$('result').hidden=true;setMode(null);saveGame();};
 window.addEventListener('keydown',e=>{if($('help-dialog').open||!running||paused)return;if(e.key==='Escape'){setMode(null);selectBuilding(null);}if(e.key.toLowerCase()==='q')$('meteor').click();if(e.key.toLowerCase()==='e')$('repair').click();if(e.key.toLowerCase()==='r'&&mode) $('rotate').click();if(/^[1-8]$/.test(e.key))document.querySelector(`[data-type="${BUILD_TYPES[Number(e.key)-1]}"]`).click();});
 function saveGame(){if(benchmarkMode)return;try{saveStore.save(()=>sim.serialize());$('save-status').textContent='이 브라우저에 저장됨';saveFailed=false;lastSave=performance.now();}catch(e){$('save-status').textContent='저장 실패 · 브라우저 저장 공간을 확인하세요';if(!saveFailed){toast('진행 상황을 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.');saveFailed=true;}}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(running)saveGame();}else {last=performance.now();accumulator=0;}});window.addEventListener('pagehide',()=>{if(running)saveGame();});
@@ -202,12 +205,12 @@ function ui(){for(const r of Object.keys(C.initialResources))$(r).textContent=Ma
 function animate(now){requestAnimationFrame(animate);if(document.hidden){last=now;return;}benchmark?.beforeFrame(now);const rawDt=Math.max(0,(now-last)/1000),dt=Math.min(.15,rawDt);last=now;if(!paused&&(benchmarkMode?benchmark?.active:running)){benchmark?.dropped(Math.max(0,rawDt-dt));accumulator+=dt;let ticks=0;while(accumulator>=C.tick&&ticks<5){if(benchmarkMode)benchmark.tick(C.tick);else sim.tick(C.tick);accumulator-=C.tick;ticks++;}if(ticks>=5){benchmark?.dropped(accumulator);accumulator=0;}}
   const renderStart=benchmark?.detailed?performance.now():0;
   if(sim.version!==renderedVersion)syncBuildings();if(sim.events.length){for(const e of sim.events)spawnEffect(e);sim.events.length=0;}visualTime+=paused?0:dt;updateCannons();renderUnits(now/1000);updateEffects(paused?0:dt);combatFx.update(paused?0:dt);for(const f of flags)f.rotation.y=Math.sin(now*.0018+f.position.x)*.12;
-  if(!benchmarkMode&&now-lastUI>160){ui();lastUI=now;}if(running&&now-lastSave>7000)saveGame();renderer.render(scene,camera);benchmark?.rendered(renderStart?performance.now()-renderStart:0,renderer.info.render);frame++;
+  if(!benchmarkMode&&now-lastUI>160){ui();lastUI=now;}if(running&&now-lastSave>7000)saveGame();renderer.render(scene,camera);combatOverlay.render(sim,camera,visualTime);benchmark?.rendered(renderStart?performance.now()-renderStart:0,renderer.info.render);frame++;
 }
 if(benchmarkMode){
-  benchmark=await createBenchmarkUI({replaceSimulation(next){combatFx.clear();sim=next;accumulator=0;last=performance.now();renderedVersion=-1;cameraFocus.set(0,0,0);zoom=1;resize();},environment(){const gl=renderer.getContext();return {userAgent:navigator.userAgent,platform:navigator.platform,hardwareConcurrency:navigator.hardwareConcurrency,viewport:{width:innerWidth,height:innerHeight},devicePixelRatio,renderPixelRatio:renderer.getPixelRatio(),canvas:{width:canvas.width,height:canvas.height},threeRevision:THREE.REVISION,webglRenderer:gl.getParameter(gl.RENDERER),webglVendor:gl.getParameter(gl.VENDOR),quality:{antialias:true,shadows:'PCFSoftShadowMap',shadowMap:1024,vfx:true},tickHz:30,camera:{zoom,frustum},mobileAcceptance:false};}});
+  benchmark=await createBenchmarkUI({replaceSimulation(next){combatFx.clear();combatOverlay.clear();sim=next;accumulator=0;last=performance.now();renderedVersion=-1;cameraFocus.set(0,0,0);zoom=1;resize();},environment(){const gl=renderer.getContext();return {userAgent:navigator.userAgent,platform:navigator.platform,hardwareConcurrency:navigator.hardwareConcurrency,viewport:{width:innerWidth,height:innerHeight},devicePixelRatio,renderPixelRatio:renderer.getPixelRatio(),canvas:{width:canvas.width,height:canvas.height},threeRevision:THREE.REVISION,webglRenderer:gl.getParameter(gl.RENDERER),webglVendor:gl.getParameter(gl.VENDOR),quality:{antialias:true,shadows:'PCFSoftShadowMap',shadowMap:1024,vfx:true,healthBars:true,damageNumbers:combatOverlay.model.numbersEnabled},tickHz:30,camera:{zoom,frustum},mobileAcceptance:false};}});
   window.kingdomBenchmark=()=>benchmark.snapshot();
 }
 syncBuildings();ui();$('loading').hidden=true;requestAnimationFrame(animate);
 // Read-only inspection hook for the local acceptance checks.
-window.kingdomStatus=()=>({state:sim.state,wave:sim.wave,alive:sim.alive,buildings:sim.buildings.length,resources:{...sim.resources},keepHp:sim.keep.hp,running,mode:mode?.type||null,saveFailed,threeRevision:THREE.REVISION,renderCalls:renderer.info.render.calls,combatEffects:combatFx.stats()});
+window.kingdomStatus=()=>({state:sim.state,wave:sim.wave,alive:sim.alive,buildings:sim.buildings.length,resources:{...sim.resources},keepHp:sim.keep.hp,running,mode:mode?.type||null,saveFailed,threeRevision:THREE.REVISION,renderCalls:renderer.info.render.calls,combatEffects:combatFx.stats(),combatOverlay:combatOverlay.stats(),droppedDamageRecords:sim.damageFeed.dropped});

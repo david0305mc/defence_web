@@ -35,3 +35,6 @@
 .benchmark-results th,.benchmark-results td {text-align:left;padding:8px;border-bottom:1px solid #53644e}
 #benchmark-panel details {margin-top:12px;font-size:14px}
 @media(max-width:600px){#benchmark-panel{top:8px;left:8px;right:8px;padding:12px;max-height:55dvh}#benchmark-panel h1{font-size:20px}.benchmark-controls{gap:8px}}
+
+#combat-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.feedback-setting{display:flex;align-items:center;gap:10px;min-height:44px;font:16px system-ui,sans-serif}.feedback-setting input{width:20px;height:20px;accent-color:#355b3d}.feedback-hint{font:14px/1.6 system-ui,sans-serif;color:#65745b}
