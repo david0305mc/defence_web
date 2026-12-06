@@ -17,8 +17,9 @@ export class Hero {
   }
   get config(){return HERO_CONFIGS[this.id];}
   get skillKeys(){return this.id==='guardian'?GUARDIAN_SKILLS:SINGLE_SKILL;}
-  home(){const k=this.sim.keep;if(!k||k.hp<=0)return -1;const size=C.buildings.keep.size;let best=-1,distance=Infinity;
-    for(let z=k.z-1;z<=k.z+size;z++)for(let x=k.x-1;x<=k.x+size;x++){if((x<k.x||x>=k.x+size)&&(z<k.z||z>=k.z+size))continue;if(x>=k.x&&x<k.x+size&&z>=k.z&&z<k.z+size)continue;const d=(x-12)**2+(z-10)**2;if(walkable(this.sim,x,z)&&d<distance){best=z*N+x;distance=d;}}
+  home(){const k=this.sim.keep;if(!k||k.hp<=0)return -1;const size=C.buildings.keep.size,frontX=k.x+size-1,frontZ=k.z+size;let best=-1,distance=Infinity;
+    // The fixed camera looks from +X/+Z: prefer the foreground edge, clear of the keep roof.
+    for(let z=k.z-1;z<=k.z+size;z++)for(let x=k.x-1;x<=k.x+size;x++){if((x<k.x||x>=k.x+size)&&(z<k.z||z>=k.z+size))continue;if(x>=k.x&&x<k.x+size&&z>=k.z&&z<k.z+size)continue;const d=(x-frontX)**2+(z-frontZ)**2;if(walkable(this.sim,x,z)&&d<distance){best=z*N+x;distance=d;}}
     return best;
   }
   respawn(){const H=this.config;const i=this.home();if(i<0){this.blocked=true;return false;}this.x=this.goalX=i%N;this.z=this.goalZ=Math.floor(i/N);this.hp=this.maxHp=H.hp;this.comboTarget=-1;this.comboHits=0;this.revive=0;this.rTime=0;this.qReady=0;this.moving=this.marching=this.blocked=false;this.target=-1;this.windup=0;this.attack=0;this.revision=-1;this.ensureField();return true;}

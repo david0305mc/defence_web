@@ -6,7 +6,7 @@ import {witherFactor} from '../dist/hero.js';
 import {HeroView} from '../dist/hero-view.js';
 import * as THREE from '../dist/vendor/three.module.js';
 const H=C.hero;
-function arena(){const s=new Kingdom(null,{random:()=>.5});s.buildings=s.buildings.filter(b=>b.type==='keep');s.auto=false;s.setHeroAutoSkills(false);s.running=true;s.rebuildOccupancy();s.infantry.tick(0);s.hero.moveTo(8,6);advance(s,4);s.startWave();s.spawnTimer=Infinity;s.spawned=0;return s;}
+function arena(){const s=new Kingdom(null,{random:()=>.5});s.buildings=s.buildings.filter(b=>b.type==='keep');s.auto=false;s.setHeroAutoSkills(false);s.running=true;s.rebuildOccupancy();s.infantry.tick(0);s.hero.moveTo(8,6);advance(s,6);s.startWave();s.spawnTimer=Infinity;s.spawned=0;return s;}
 function advance(s,seconds){for(let j=0;j<Math.ceil(seconds/C.tick);j++){s.tick(C.tick);s.events.length=0;}}
 function enemy(s,x=s.hero.x+.6,z=s.hero.z,hp=1000,role='normal'){const i=s.free.at(-1);s.spawn(role==='boss',role==='siege',role==='ranged');s.units.x[i]=x;s.units.z[i]=z;s.units.hp[i]=s.units.maxHp[i]=hp;s.indexUnits();return {target:i,generation:s.units.generation[i]};}
 function heroTick(s,seconds){for(let j=0;j<Math.ceil(seconds/C.tick);j++){s.time+=C.tick;s.hero.tick(C.tick);}}

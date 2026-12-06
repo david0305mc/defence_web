@@ -48,3 +48,19 @@ test('new hero views reuse bounded batches and do not mutate simulation; ranger 
  const scene=new THREE.Scene(),view=new HeroView(scene),camera=new THREE.PerspectiveCamera();
  for(const id of ['duelist','ranger']){const s=arena(id),h=s.hero,i=enemy(s);h.acquire();if(id==='ranger')h.hit(i);else h.cast('q');const before=JSON.stringify({...s.serialize(),lastSavedAt:0});view.update(s,camera);assert.equal(JSON.stringify({...s.serialize(),lastSavedAt:0}),before);assert.equal(view.body.count,22);assert.equal(view.horns.count,0);assert.equal(scene.children.length,12);if(id==='ranger')assert.equal(view.flames.count,1);}
 });
+
+
+test('all heroes enter in front of the keep on new game, selection, restore and revival',()=>{
+ const s=new Kingdom();
+ for(const id of ['guardian','duelist','ranger']){
+  assert.deepEqual(s.selectHero(id),{});const h=s.hero;assert.deepEqual([h.x,h.z],[13,14]);
+  assert.equal(s.occupancy[h.z*C.size+h.x],0);assert.deepEqual([h.goalX,h.goalZ],[h.x,h.z]);
+  const restored=new Kingdom(s.serialize());assert.deepEqual([restored.hero.x,restored.hero.z],[13,14]);
+  h.hurt(99999);tick(s,22.1);assert.deepEqual([h.x,h.z],[13,14]);assert.equal(h.hp,h.maxHp);
+ }
+});
+test('occupied foreground chooses the next free keep edge without spawning inside buildings',()=>{
+ const s=new Kingdom(),h=s.hero;s.add('wall',13,14);s.rebuildOccupancy();h.hurt(99999);tick(s,22.1);
+ assert.deepEqual([h.x,h.z],[12,14]);assert.equal(s.occupancy[h.z*C.size+h.x],0);
+ s.selectHero('ranger');assert.deepEqual([s.hero.x,s.hero.z],[12,14]);
+});
