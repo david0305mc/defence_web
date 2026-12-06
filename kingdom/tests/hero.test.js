@@ -13,7 +13,7 @@ function heroTick(s,seconds){for(let j=0;j<Math.ceil(seconds/C.tick);j++){s.time
 function near(a,b){assert.ok(Math.abs(a-b)<.003,`${a} != ${b}`);}
 
 test('one living original hero starts by the keep; legacy saves gain zero stacks',()=>{
-  const s=new Kingdom();assert.equal(s.hero.hp,H.hp);assert.equal(s.occupancy[Math.round(s.hero.z)*C.size+Math.round(s.hero.x)],0);const raw=s.serialize();assert.equal(raw.saveVersion,5);raw.saveVersion=4;delete raw.hero;assert.equal(new Kingdom(raw).hero.stacks,0);
+  const s=new Kingdom();assert.equal(s.hero.hp,H.hp);assert.equal(s.occupancy[Math.round(s.hero.z)*C.size+Math.round(s.hero.x)],0);const raw=s.serialize();assert.equal(raw.saveVersion,6);raw.saveVersion=4;delete raw.hero;assert.equal(new Kingdom(raw).hero.stacks,0);
 });
 test('Q adds damage on the next actual hit and only its killing blow earns permanent stacks',()=>{
   const s=arena(),h=s.hero,p=enemy(s,undefined,undefined,80);assert.deepEqual(s.heroSkill('q'),{});heroTick(s,.2);assert.equal(s.units.hp[p.target],80);heroTick(s,.2);assert.equal(s.units.active[p.target],0);assert.equal(h.stacks,H.q.normalStacks);assert.equal(h.qReady,0);assert.equal(s.kills,1);s.damageUnit(p.target,9999);assert.equal(h.stacks,3);assert.equal(s.kills,1);
@@ -84,7 +84,7 @@ test('hero occupies placement/ruin-repair cells and cannot cast outside battle o
   const s=arena(),h=s.hero;s.state='preparation';const x=Math.round(h.x),z=Math.round(h.z),before={...s.resources};assert.match(s.build('wall',x,z).error,/영웅/);assert.deepEqual(s.resources,before);assert.ok(h.cast('q').error);s.state='battle';h.hurt(99999);for(const k of ['q','w','e','r'])assert.ok(h.cast(k).error);
 });
 test('save v5 preserves only earned growth and rejects malformed hero data; restart uses preparation',()=>{
-  const s=arena();s.hero.stacks=123;s.hero.cast('r');const raw=s.serialize(),restored=new Kingdom(raw);assert.deepEqual(raw.hero,{stacks:123,autoSkills:false});assert.equal(restored.state,'preparation');assert.equal(restored.hero.stacks,123);assert.equal(restored.hero.rTime,0);assert.equal(restored.hero.hp,H.hp);
+  const s=arena();s.hero.stacks=123;s.hero.cast('r');const raw=s.serialize(),restored=new Kingdom(raw);assert.deepEqual(raw.hero,{selected:'guardian',stacks:123,autoSkills:false});assert.equal(restored.state,'preparation');assert.equal(restored.hero.stacks,123);assert.equal(restored.hero.rTime,0);assert.equal(restored.hero.hp,H.hp);
   for(const hero of [null,{}, {stacks:-1},{stacks:1.5},{stacks:H.maxStacks+1},{stacks:Infinity}])assert.throws(()=>new Kingdom({...raw,hero}));
 });
 test('bounded hero rendering shows spells, clears recycled targets and never changes simulation',()=>{

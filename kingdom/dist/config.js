@@ -10,10 +10,19 @@ export const CONFIG = {
   // Original guardian; Nasus-inspired mechanics adapted to this prototype.
   hero:{name:'카룬',title:'황혼의 파수꾼',hp:650,damage:32,interval:1.1,windup:.28,speed:2.7,reach:1.25,leash:3.8,blockCount:3,reviveSeconds:22,lifesteal:.12,maxStacks:100000,
     auto:{interval:.2,cluster:3,surrounded:4,lowHealth:.4,zoneCandidates:8},
-    q:{name:'영혼 수확',cooldown:6,duration:8,bonus:55,normalStacks:3,eliteStacks:9},
-    w:{name:'쇠약의 낙인',cooldown:10,duration:5,range:6,moveFactor:.25,attackFactor:.5,bossStrength:.5},
-    e:{name:'황혼의 불꽃',cooldown:12,duration:5,range:6,radius:2.3,impact:30,dps:12,vulnerability:.2},
-    r:{name:'거신의 각성',cooldown:45,duration:10,health:350,radius:2.3,dps:16,damageReduction:.25,qRecovery:2,reachBonus:.35}},
+    q:{name:'영혼 수확',description:'다음 공격 강화. 이 공격으로 처치하면 영혼이 영구 증가합니다.',cooldown:6,duration:8,bonus:55,normalStacks:3,eliteStacks:9},
+    w:{name:'쇠약의 낙인',description:'적 하나의 이동·공격 속도를 점점 낮춥니다.',cooldown:10,duration:5,range:6,moveFactor:.25,attackFactor:.5,bossStrength:.5},
+    e:{name:'황혼의 불꽃',description:'5초 장판 피해와 받는 피해 20% 증가.',cooldown:12,duration:5,range:6,radius:2.3,impact:30,dps:12,vulnerability:.2},
+    r:{name:'거신의 각성',description:'10초 거대화·추가 체력·피해 감소·주변 피해·Q 회복 2배.',cooldown:45,duration:10,health:350,radius:2.3,dps:16,damageReduction:.25,qRecovery:2,reachBonus:.35}},
+  // Original selectable heroes; all numbers are prototype balance values.
+  heroRoster:{
+    guardian:{name:'카룬',title:'황혼의 파수꾼',role:'근접 수호 · 처치 성장',description:'적을 붙잡고 영혼 수확으로 성장합니다. 기존 QWER와 영혼을 유지합니다.',color:0x73d9c2},
+    duelist:{name:'세온',title:'바람의 검객',role:'근접 공격 · 무리 정리',description:'빠른 검격. Q 선풍 베기로 가까운 적 최대 5명을 공격합니다. 집중 공격에 주의하세요.',color:0x78cf9b,hp:420,damage:27,interval:.5,windup:.16,speed:3.5,reach:1.3,leash:3.8,blockCount:2,lifesteal:0,
+      q:{name:'선풍 베기',description:'반경 2칸의 적 최대 5명에게 65 피해. 벽 너머에는 닿지 않습니다.',cooldown:8,radius:2,damage:65,maxTargets:5}},
+    ranger:{name:'리아',title:'은빛 석궁 사냥꾼',role:'원거리 공격 · 정예 사냥',description:'같은 적에게 3회 명중하면 추가 피해. Q 회피 사격으로 뒤로 물러나 강화 사격합니다.',color:0xb5a1ed,hp:300,damage:25,interval:.8,windup:.18,speed:3.1,reach:4.5,leash:5.5,blockCount:0,lifesteal:0,
+      passive:{hits:3,flat:24,healthFraction:.025,maxBonus:100},
+      q:{name:'회피 사격',description:'표적 반대 방향으로 최대 1.5칸 회피하고 70 피해. 장애물 앞에서는 멈춥니다.',cooldown:7,distance:1.5,damage:70}}
+  },
   retaliation:{radius:7.5,duration:8,cooldown:3,maxSteps:12,cacheSize:32,buildsPerTick:2},
   offlineCap:7200, economyInterval:1, maxWaves:20,
   // Fusion is experimental balance; resource upgrade levels remain independent.

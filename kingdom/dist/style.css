@@ -174,3 +174,16 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
   .command-row{flex:1;min-width:0}.skill{min-width:0}.dock-end{gap:4px}#build-toggle{min-width:64px}#start-wave{min-width:105px}
   #game.hero-open{--hud-bottom:98px}#hero-panel{display:grid;grid-template-columns:190px 1fr;column-gap:10px;align-items:center}#hero-feedback{grid-column:1/-1;grid-row:2;margin:3px 0 0}.hero-header strong{font-size:12px}.hero-header{gap:4px}.hero-header button{min-width:46px;padding:4px;font-size:12px}#hero-skills button{min-height:54px}
 }
+
+/* Single deployment slot; the modal pauses the prototype while choosing. */
+#hero-skills button[hidden]{display:none}#hero-skills.single-skill{grid-template-columns:1fr}
+#hero-skills.single-skill button{flex-direction:row;gap:14px}#hero-skills.single-skill small{font-size:14px}
+#hero-roster-dialog{width:720px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;padding:28px}
+#hero-roster-dialog>p{font-size:14px;line-height:1.5}#hero-roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.hero-card{display:flex;flex-direction:column;text-align:left;gap:12px;padding:18px;border:2px solid #b7c7b9;border-radius:14px;background:#edf2e8;color:#233e35;font:inherit;cursor:pointer;min-width:0}
+.hero-card[aria-pressed="true"]{border-color:#35664f;background:#dcebdc}.hero-card:disabled{opacity:1;cursor:default}.hero-card:focus-visible{outline:3px solid #ac773b;outline-offset:3px}
+.hero-card strong{font-size:20px}.hero-card small{display:block;font-size:14px;line-height:1.5;font-weight:400}.hero-card>span:not(.hero-card-icon){font-size:14px;line-height:1.5}.hero-card-icon{font-size:34px;color:#456b56}.hero-card b{font-size:14px;margin-top:auto;padding-top:8px}.hero-role{font-weight:700}
+@media(max-width:600px){#hero-roster-dialog{padding:22px 16px}#hero-roster{grid-template-columns:1fr}.hero-card{gap:7px;padding:14px}.hero-card-icon{display:none}#hero-roster-dialog h2{font-size:24px}}
+@media(max-height:550px) and (min-width:601px){#hero-roster-dialog{padding:18px}#hero-roster{margin:10px 0}.hero-card{padding:12px;gap:6px}.hero-card-icon{display:none}}
+
+@media(max-height:550px) and (min-width:481px){#hero-panel{grid-template-columns:260px 1fr}.hero-header small{white-space:nowrap}}

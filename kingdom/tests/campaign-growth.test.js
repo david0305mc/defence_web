@@ -27,7 +27,7 @@ test('wave 10 victory transitions to manual wave 11 and survives another reload'
 });
 test('legacy v1/v2 wave 10 completion continues at 11 without reward duplication or building loss',()=>{
   for(const version of [1,2]){const s=new Kingdom();s.wave=10;s.startWave();s.finish(true);const save=s.serialize();save.saveVersion=version;delete save.campaignComplete;save.pendingResult.complete=true;save.lastSavedAt=Date.now()+1000;
-    const restored=new Kingdom(save);assert.equal(restored.wave,11);assert.equal(restored.auto,false);assert.equal(restored.campaignComplete,false);assert.deepEqual(restored.resources,save.resources);assert.deepEqual(restored.serialize().buildings,save.buildings);assert.equal(restored.serialize().saveVersion,5);
+    const restored=new Kingdom(save);assert.equal(restored.wave,11);assert.equal(restored.auto,false);assert.equal(restored.campaignComplete,false);assert.deepEqual(restored.resources,save.resources);assert.deepEqual(restored.serialize().buildings,save.buildings);assert.equal(restored.serialize().saveVersion,6);
   }
 });
 test('wave 20 completion persists, returns to kingdom and cannot farm final reward',()=>{
