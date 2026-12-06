@@ -68,5 +68,5 @@ test('automatic skills use both new kits, reserve meditation for low health and 
 });
 test('new buff visuals use bounded finite matrices without guardian giant scaling or simulation mutation',()=>{
  const scene=new THREE.Scene(),view=new HeroView(scene),camera=new THREE.PerspectiveCamera();
- for(const id of ['duelist','ranger']){const s=arena(id),h=s.hero;s.heroSkill('w');s.heroSkill('r');const hp=h.hp;view.update(s,camera);assert.equal(h.hp,hp);assert.ok(view.aura.visible);assert.equal(view.zone.visible,false);close(view.displayScale,1.45);assert.equal(scene.children.length,12);for(const m of [view.body,view.aura,view.zone]){m.updateMatrix();assert.ok(m.matrix.elements.every(Number.isFinite));}assert.ok(view.body.instanceMatrix.array.every(Number.isFinite));}
+ for(const id of ['duelist','ranger']){const s=arena(id),h=s.hero;s.heroSkill('w');s.heroSkill('r');const hp=h.hp;view.update(s,camera);assert.equal(h.hp,hp);assert.ok(view.aura.visible);assert.equal(view.zone.visible,false);close(view.displayScale,1.45);assert.equal(scene.children.length,18);for(const m of [view.body,view.aura,view.zone]){m.updateMatrix();assert.ok(m.matrix.elements.every(Number.isFinite));}assert.ok(view.body.instanceMatrix.array.every(Number.isFinite));}
 });

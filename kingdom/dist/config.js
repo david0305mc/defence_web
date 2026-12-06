@@ -29,6 +29,8 @@ export const CONFIG = {
       e:{name:'추방의 화살',description:'적 1명에게 60 피해, 최대 2칸 밀쳐냄. 건물 충돌 시 추가 40 피해·1.5초 기절. 보스는 밀기 대신 1초 둔화.',cooldown:12,range:5.5,damage:60,distance:2,wallDamage:40,stun:1.5,bossSlow:.5,bossSlowDuration:1},
       r:{name:'최후의 사냥',description:'8초간 공격력 +20·공격 속도 30%·이동 속도 20% 증가, Q 회복 2배.',cooldown:40,duration:8,bonus:20,attackSpeed:1.3,moveSpeed:1.2,qRecovery:2}}
   },
+  // Presentation timing only: combat cadence, hit tests and cooldowns are unchanged.
+  heroPresentation:{turnRate:7,recovery:.18,duelistQ:.55,rangerQ:.42},
   retaliation:{radius:7.5,duration:8,cooldown:3,maxSteps:12,cacheSize:32,buildsPerTick:2},
   offlineCap:7200, economyInterval:1, maxWaves:20,
   // Fusion is experimental balance; resource upgrade levels remain independent.

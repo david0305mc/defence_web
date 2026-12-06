@@ -46,7 +46,7 @@ test('new heroes retain movement priority, auto skills, death and identity-speci
 });
 test('new hero views reuse bounded batches and do not mutate simulation; ranger bolt is visible',()=>{
  const scene=new THREE.Scene(),view=new HeroView(scene),camera=new THREE.PerspectiveCamera();
- for(const id of ['duelist','ranger']){const s=arena(id),h=s.hero,i=enemy(s);h.acquire();if(id==='ranger')h.hit(i);else h.cast('q');const before=JSON.stringify({...s.serialize(),lastSavedAt:0});view.update(s,camera);assert.equal(JSON.stringify({...s.serialize(),lastSavedAt:0}),before);assert.equal(view.body.count,22);assert.equal(view.horns.count,0);assert.equal(scene.children.length,12);if(id==='ranger')assert.equal(view.flames.count,1);}
+ for(const id of ['duelist','ranger']){const s=arena(id),h=s.hero,i=enemy(s);h.acquire();if(id==='ranger')h.hit(i);else h.cast('q');const before=JSON.stringify({...s.serialize(),lastSavedAt:0});view.update(s,camera);assert.equal(JSON.stringify({...s.serialize(),lastSavedAt:0}),before);assert.equal(view.body.count,id==='duelist'?42:41);assert.equal(view.horns.count,0);assert.equal(scene.children.length,18);if(id==='ranger')assert.equal(view.flames.count,1);}
 });
 
 
