@@ -4,7 +4,7 @@ import {CONFIG as C} from './config.js';
 
 // One canvas, fixed pools: no DOM element or texture per enemy/hit.
 export class CombatOverlay {
-  constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d');this.model=new DamageFeedback();this.point=new THREE.Vector3();this.width=0;this.height=0;this.numberCells=new Uint8Array(0);this.barCells=new Uint8Array(0);this.drawnBars=0;this.drawnNumbers=0;}
+  constructor(canvas){this.canvas=canvas;this.ctx=canvas.getContext('2d');this.model=new DamageFeedback();this.point=new THREE.Vector3();this.width=0;this.height=0;this.numberCells=new Uint8Array(0);this.barCells=new Uint8Array(0);this.buildingX=new Float32Array(24);this.buildingY=new Float32Array(24);this.drawnBars=0;this.drawnNumbers=0;}
   resize(width,height,dpr=1){
     this.width=width;this.height=height;this.dpr=Math.min(1.6,dpr);this.canvas.width=Math.round(width*this.dpr);this.canvas.height=Math.round(height*this.dpr);
     this.columns=Math.ceil(width/80);this.rows=Math.ceil(height/32);this.numberCells=new Uint8Array(this.columns*this.rows);
@@ -14,6 +14,21 @@ export class CombatOverlay {
   render(sim,camera,now){
     this.model.update(sim,now);this.drawnBars=0;this.drawnNumbers=0;
     const ctx=this.ctx;if(!ctx)return;ctx.setTransform(this.dpr,0,0,this.dpr,0,0);ctx.clearRect(0,0,this.width,this.height);this.numberCells.fill(0);this.barCells.fill(0);
+    // Building bars share the canvas; recent hits and critical structures only.
+    // Reserve cells first so enemy bars do not hide the threatened defence.
+    let buildingBars=0;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.font='600 12px system-ui,sans-serif';
+    for(const b of sim.buildings){
+      const age=sim.time-(b.lastHit??-1e6),ratio=b.hp/b.maxHp;
+      if(b.hp<=0||ratio>=1||(age>3&&ratio>=.3)||buildingBars>=24)continue;
+      const size=C.buildings[b.type].size,x=b.x+(size-1)/2,z=b.z+(size-1)/2;
+      if(!this.project(x,z,b.type==='keep'?5:b.type==='wall'?2.2:3.8,camera))continue;
+      const px=this.point.x,py=this.point.y,cell=Math.floor(py/14)*this.barColumns+Math.min(this.barColumns-1,Math.floor(px/48));if(this.barCells[cell])continue;this.barCells[cell]=1;
+      let crowded=false;for(let j=0;j<buildingBars;j++)if(Math.abs(px-this.buildingX[j])<76&&Math.abs(py-this.buildingY[j])<28){crowded=true;break;}if(crowded)continue;
+      this.buildingX[buildingBars]=px;this.buildingY[buildingBars]=py;
+      const width=b.type==='keep'?64:42;ctx.globalAlpha=1;ctx.fillStyle='#342b26';ctx.fillRect(px-width/2-2,py-2,width+4,9);ctx.fillStyle=ratio<.3?'#e34c36':'#e7a44b';ctx.fillRect(px-width/2,py,width*ratio,5);
+      ctx.strokeStyle='#fff9e8';ctx.lineWidth=3;ctx.fillStyle='#672d20';const label=age<.3?'피격!':C.buildings[b.type].name;ctx.strokeText(label,px,py-4);ctx.fillText(label,px,py-4);buildingBars++;
+    }
+    this.drawnBuildingBars=buildingBars;
     for(const b of this.model.bars){
       if(!b.active||!this.project(b.x,b.z,b.boss?3.3:1.65,camera))continue;
       const x=this.point.x,y=this.point.y,cell=Math.floor(y/14)*this.barColumns+Math.min(this.barColumns-1,Math.floor(x/48));if(this.barCells[cell])continue;this.barCells[cell]=1;
@@ -32,5 +47,5 @@ export class CombatOverlay {
     ctx.globalAlpha=1;
   }
   clear(){this.model.clear();this.ctx?.clearRect(0,0,this.canvas.width,this.canvas.height);}
-  stats(){return {...this.model.stats(),drawnBars:this.drawnBars,drawnNumbers:this.drawnNumbers};}
+  stats(){return {...this.model.stats(),drawnBars:this.drawnBars,drawnNumbers:this.drawnNumbers,drawnBuildingBars:this.drawnBuildingBars||0};}
 }

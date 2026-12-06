@@ -24,7 +24,9 @@ export const CONFIG = {
   },
   skills:{meteor:{name:'메테오',cooldown:25,radius:3.4,damage:230},repair:{name:'긴급 수리',cooldown:30,heal:.45}},
   monster:{hp:60,speed:1.35,damage:15,attackInterval:1,gold:4},
-  waves:Array.from({length:10},(_,i)=>({count:20+i*10,hpScale:1+i*.2,spawnInterval:Math.max(.13,.45-i*.025),boss:i===4||i===9,reward:65+i*22})),
+  // Experimental siege enemy: replaces ordinary spawns, does not increase wave size.
+  siegeMonster:{name:'공성병',hpMultiplier:3,speedMultiplier:.6,damageMultiplier:2,wallDamageMultiplier:6,attackInterval:1.6,goldMultiplier:3},
+  waves:Array.from({length:10},(_,i)=>({count:20+i*10,hpScale:1+i*.2,spawnInterval:Math.max(.13,.45-i*.025),siegeCount:i<2?0:2+Math.floor((i-2)/2),boss:i===4||i===9,reward:65+i*22})),
   expansion:{gold:250,wood:180,stone:100},
 };
 export const BUILD_TYPES=['archer','cannon','frost','wall','mine','lumber','quarry','barracks'];
