@@ -64,7 +64,7 @@ test('all six specializations survive save/load, move, defeat and combat repair'
 
 test('legacy v1 saves migrate to rank1 and malformed v2 saves fall back to valid backup',()=>{
   const {s,a}=setup();s.upgrade(a.id);const old=s.serialize();old.saveVersion=1;for(const b of old.buildings){delete b.rank;delete b.specialization;}
-  const loaded=new Kingdom(old);assert.equal(loaded.byId(a.id).rank,1);assert.equal(loaded.byId(a.id).level,2);assert.equal(loaded.serialize().saveVersion,3);
+  const loaded=new Kingdom(old);assert.equal(loaded.byId(a.id).rank,1);assert.equal(loaded.byId(a.id).level,2);assert.equal(loaded.serialize().saveVersion,4);
   const valid=loaded.serialize();for(const patch of [{rank:4},{rank:2,specialization:'rapid'},{rank:3,specialization:null},{rank:3,specialization:'toString'},{maxHp:999999}]){
     const invalid=structuredClone(valid);Object.assign(invalid.buildings[1],patch);assert.throws(()=>new Kingdom(invalid));
     const data=new Map([[SAVE_KEY,JSON.stringify(invalid)],[BACKUP_KEY,JSON.stringify(valid)]]),store=createSaveStore({storage:()=>({getItem:k=>data.get(k)}),validate:v=>new Kingdom(v)});

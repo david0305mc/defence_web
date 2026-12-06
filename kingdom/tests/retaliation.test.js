@@ -13,7 +13,7 @@ test('all entrance borders and multi-cell footprints reject construction atomica
     const resources={...s.resources},occupancy=s.occupancy.slice(),count=s.buildings.length;
     assert.match(s.build(type,x,z).error,/진입로/);assert.deepEqual(s.resources,resources);assert.deepEqual(s.occupancy,occupancy);assert.equal(s.buildings.length,count);
   }
-  for(const [x,z] of [[3,3],[21,3],[3,21],[21,21]])assert.ok(s.build('archer',x,z).building);
+  for(const [x,z] of [[3,3],[21,3],[3,21],[21,21]])assert.ok(s.build('wall',x,z).building);
   assert.ok(s.build('mine',20,5).building);
 });
 test('failed movement preserves building identity, growth, resources and occupancy',()=>{
