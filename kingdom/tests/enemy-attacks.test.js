@@ -26,7 +26,7 @@ test('siege wall bonus is restricted to walls; boss keeps its original damage',(
 test('siege moves slowly, has extra health and remains affected by frost',()=>{
   const sample=(siege,slow)=>{const {s,i}=arena('wall',siege);s.units.x[i]=12;s.units.z[i]=2;if(slow){s.units.slow[i]=2;s.units.slowFactor[i]=.18;}const x=s.units.x[i],z=s.units.z[i];s.tick(C.tick);return {distance:Math.hypot(s.units.x[i]-x,s.units.z[i]-z),hp:s.units.maxHp[i]};};
   const normal=sample(false,false),siege=sample(true,false),slow=sample(true,true);
-  assert.ok(Math.abs(siege.distance/normal.distance-.6)<.001);assert.ok(Math.abs(slow.distance/siege.distance-.18)<.001);assert.equal(siege.hp,normal.hp*3);
+  assert.ok(Math.abs(siege.distance/normal.distance-C.specialMonsterBase.speed*.6/C.monster.speed)<.001);assert.ok(Math.abs(slow.distance/siege.distance-.18)<.001);assert.equal(siege.hp,C.specialMonsterBase.hp*3);
 });
 test('all ten waves replace exactly the announced count; bosses are separate',()=>{
   for(let wave=1;wave<=10;wave++){

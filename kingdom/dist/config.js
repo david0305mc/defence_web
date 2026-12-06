@@ -26,14 +26,17 @@ export const CONFIG = {
     barracks:{name:'보병 병영',size:2,hp:650,cost:{gold:130,wood:70,stone:30},range:3.4,damage:26,interval:1.1,color:0x9d614b,siege:18,desc:'집결지에서 적을 막는 보병 3명',icon:'shield'}
   },
   skills:{meteor:{name:'메테오',cooldown:25,radius:3.4,damage:230},repair:{name:'긴급 수리',cooldown:30,heal:.45}},
-  monster:{hp:60,speed:1.35,damage:15,attackInterval:1,gold:4},
+  monster:{hp:120,speed:1.55,damage:15,attackInterval:1,gold:4},
+  // Preserve special-enemy strength while testing tougher ordinary enemies.
+  specialMonsterBase:{hp:60,speed:1.35},
+  spawnGroup:{maxSize:4,memberInterval:.16,laneSpacing:.55},
   // Experimental siege enemy: replaces ordinary spawns, does not increase wave size.
   siegeMonster:{name:'공성병',hpMultiplier:3,speedMultiplier:.6,damageMultiplier:2,wallDamageMultiplier:6,attackInterval:1.6,goldMultiplier:3},
   rangedMonster:{name:'투석병',hpMultiplier:.8,speedMultiplier:.85,range:3.8,damage:42,windup:1.2,flight:.6,interval:2.8,goldMultiplier:2,scanInterval:.4},
   bossSlam:{windup:1.5,cooldown:6,initialCooldown:2,radius:1.8,damage:180},
   enemyProjectileCapacity:256,
   targeting:{keep:'본부 가까운 적',nearest:'타워 가까운 적',strongest:'체력 높은 적',ranged:'원거리 적 우선'},
-  waves:Array.from({length:10},(_,i)=>({count:20+i*10,hpScale:1+i*.2,spawnInterval:Math.max(.13,.45-i*.025),siegeCount:i<2?0:2+Math.floor((i-2)/2),rangedCount:i<3?0:2+Math.floor((i-3)/2),boss:i===4||i===9,reward:65+i*22})),
+  waves:Array.from({length:10},(_,i)=>({count:20+i*10,hpScale:1+i*.2,groupGap:Math.max(1.25,1.8-i*.06),siegeCount:i<2?0:2+Math.floor((i-2)/2),rangedCount:i<3?0:2+Math.floor((i-3)/2),boss:i===4||i===9,reward:65+i*22})),
   expansion:{gold:250,wood:180,stone:100},
 };
 export const BUILD_TYPES=['archer','cannon','frost','wall','mine','lumber','quarry','barracks'];

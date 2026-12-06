@@ -1,6 +1,7 @@
 import { CONFIG as C } from './config.js';
 import {DamageFeed} from './damage-feedback.js';
 import {RetaliationRoutes} from './retaliation-routes.js';
+import {planWave} from './wave-spawns.js';
 import {isFusionTower,rankOf,maxHealth,towerStats,upgradeInvestment} from './tower-growth.js';
 const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
 export class MinHeap {
@@ -128,10 +129,10 @@ export class Kingdom {
       for(const [dx,dz]of DIRS){const nx=x+dx,nz=z+dz;if(nx<0||nz<0||nx>=n||nz>=n)continue;const ni=nz*n+nx,nd=cost+step;if(nd<d[ni]){d[ni]=nd;this.directions[ni]=cell;heap.push(ni,nd);}}
     }this.dirty=false;
   }
-  startWave(){if(this.state!=='preparation'||this.wave>C.maxWaves)return false;this.state='battle';this.result=null;this.spawned=0;this.spawnTimer=0;this.waveKills=0;this.version++;return true;}
-  spawn(boss=false,siege=false,ranged=false){if(!this.free.length)return false;const i=this.free.pop(),u=this.units;u.active[i]=1;u.boss[i]=boss?1:0;u.siege[i]=!boss&&siege?1:0;u.ranged[i]=!boss&&!siege&&ranged?1:0;u.retaliateTarget[i]=0;u.retaliateUntil[i]=0;u.retaliateReadyAt[i]=0;u.cast[i]=0;u.castTarget[i]=0;u.castX[i]=0;u.castZ[i]=0;u.specialCooldown[i]=C.bossSlam.initialCooldown;u.scanCooldown[i]=i%12*C.tick;u.attacking[i]=0;u.lastAttack[i]=-1e6;u.facing[i]=0;u.generation[i]++;const spread=6+this.random()*12;
+  startWave(){if(this.state!=='preparation'||this.wave>C.maxWaves)return false;this.waveSpawns=planWave(this.waveConfig,this.random);this.state='battle';this.result=null;this.spawned=0;this.spawnTimer=0;this.waveKills=0;this.version++;return true;}
+  spawn(boss=false,siege=false,ranged=false,lane=null){if(!this.free.length)return false;const i=this.free.pop(),u=this.units;u.active[i]=1;u.boss[i]=boss?1:0;u.siege[i]=!boss&&siege?1:0;u.ranged[i]=!boss&&!siege&&ranged?1:0;u.retaliateTarget[i]=0;u.retaliateUntil[i]=0;u.retaliateReadyAt[i]=0;u.cast[i]=0;u.castTarget[i]=0;u.castX[i]=0;u.castZ[i]=0;u.specialCooldown[i]=C.bossSlam.initialCooldown;u.scanCooldown[i]=i%12*C.tick;u.attacking[i]=0;u.lastAttack[i]=-1e6;u.facing[i]=0;u.generation[i]++;const spread=lane??(6+this.random()*12);
     u.x[i]=this.direction==='서쪽'?1:this.direction==='동쪽'?23:spread;u.z[i]=this.direction==='북쪽'?1:spread;
-    u.maxHp[i]=C.monster.hp*this.waveConfig.hpScale*(boss?16:u.siege[i]?C.siegeMonster.hpMultiplier:u.ranged[i]?C.rangedMonster.hpMultiplier:1);u.hp[i]=u.maxHp[i];u.lastHit[i]=-1;u.slow[i]=0;u.slowFactor[i]=1;u.attack[i]=0;u.phase[i]=this.random()*6.28;this.alive++;return true;}
+    u.maxHp[i]=(boss||u.siege[i]||u.ranged[i]?C.specialMonsterBase.hp:C.monster.hp)*this.waveConfig.hpScale*(boss?16:u.siege[i]?C.siegeMonster.hpMultiplier:u.ranged[i]?C.rangedMonster.hpMultiplier:1);u.hp[i]=u.maxHp[i];u.lastHit[i]=-1;u.slow[i]=0;u.slowFactor[i]=1;u.attack[i]=0;u.phase[i]=this.random()*6.28;this.alive++;return true;}
   indexUnits(){this.head.fill(-1);const u=this.units,s=this.bucketSide;for(let i=0;i<C.capacity;i++)if(u.active[i]){const x=Math.max(0,Math.min(s-1,(u.x[i]/2)|0)),z=Math.max(0,Math.min(s-1,(u.z[i]/2)|0)),b=z*s+x;this.next[i]=this.head[b];this.head[b]=i;}}
   nearby(x,z,r,fn){const s=this.bucketSide,u=this.units;for(let bz=Math.max(0,Math.floor((z-r)/2));bz<=Math.min(s-1,Math.floor((z+r)/2));bz++)for(let bx=Math.max(0,Math.floor((x-r)/2));bx<=Math.min(s-1,Math.floor((x+r)/2));bx++){let i=this.head[bz*s+bx];while(i!==-1){const next=this.next[i];if(u.active[i]&&(u.x[i]-x)**2+(u.z[i]-z)**2<=r*r)fn(i);i=next;}}}
   damageUnit(i,damage,sourceId=0){const u=this.units;if(!u.active[i])return;if(damage>0){u.lastHit[i]=this.time;this.damageFeed.record(u,i,Math.min(u.hp[i],damage),u.hp[i]-damage,this.time);}u.hp[i]-=damage;if(u.hp[i]>0&&damage>0&&sourceId)this.provoke(i,sourceId);if(u.hp[i]<=0){u.active[i]=0;this.free.push(i);this.alive--;this.kills++;this.waveKills++;this.resources.gold+=C.monster.gold*(u.boss[i]?12:u.siege[i]?C.siegeMonster.goldMultiplier:u.ranged[i]?C.rangedMonster.goldMultiplier:1);if(this.events.length<100)this.events.push({type:'death',x:u.x[i],z:u.z[i],boss:!!u.boss[i]});}}
@@ -157,7 +158,7 @@ export class Kingdom {
     if(this.state!=='battle')return;if(this.dirty)this.updateField();
     this.retaliationRoutes.beginTick();
     this.tickStones(dt);const w=this.waveConfig;this.spawnTimer-=dt;
-    while(this.spawnTimer<=0&&this.spawned<w.count+(w.boss?1:0)){const boss=this.spawned===w.count,siege=!boss&&Math.floor((this.spawned+1)*w.siegeCount/w.count)>Math.floor(this.spawned*w.siegeCount/w.count);const ordinaryIndex=this.spawned-Math.floor(this.spawned*w.siegeCount/w.count),ordinaryCount=w.count-w.siegeCount,ranged=!boss&&!siege&&Math.floor((ordinaryIndex+1)*w.rangedCount/ordinaryCount)>Math.floor(ordinaryIndex*w.rangedCount/ordinaryCount);if(!this.spawn(boss,siege,ranged))break;this.spawned++;this.spawnTimer+=w.spawnInterval;}
+    while(this.spawnTimer<=0&&this.spawned<this.waveSpawns.length){const entry=this.waveSpawns[this.spawned];if(!this.spawn(entry.boss,entry.siege,entry.ranged,entry.lane)){this.spawnTimer=0;break;}this.spawned++;this.spawnTimer+=entry.delay;}
     const u=this.units,n=C.size;
     for(let i=0;i<C.capacity;i++)if(u.active[i]){
       u.slow[i]=Math.max(0,u.slow[i]-dt);u.attack[i]=Math.max(0,u.attack[i]-dt);u.attacking[i]=0;
@@ -172,7 +173,7 @@ export class Kingdom {
       }
       let dx=tx-u.x[i],dz=tz-u.z[i],length=Math.hypot(dx,dz);if(length<.01)continue;
       u.facing[i]=Math.atan2(dx,dz);
-      let speed=C.monster.speed*(u.boss[i]?.68:u.siege[i]?C.siegeMonster.speedMultiplier:u.ranged[i]?C.rangedMonster.speedMultiplier:1)*(u.slow[i]>0?u.slowFactor[i]:1),step=Math.min(length,speed*dt);
+      let speed=(u.boss[i]||u.siege[i]||u.ranged[i]?C.specialMonsterBase.speed:C.monster.speed)*(u.boss[i]?.68:u.siege[i]?C.siegeMonster.speedMultiplier:u.ranged[i]?C.rangedMonster.speedMultiplier:1)*(u.slow[i]>0?u.slowFactor[i]:1),step=Math.min(length,speed*dt);
       // Occupancy is checked even when the shared field is stale after a destruction.
       const px=u.x[i]+dx/length*step,pz=u.z[i]+dz/length*step;
       const idx=Math.round(pz)*n+Math.round(px),occ=this.byId(this.occupancy[idx]);
