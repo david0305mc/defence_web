@@ -148,3 +148,23 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
   .skill{min-height:48px}.round{min-width:48px;min-height:48px}
 }
 @media(max-height:550px) and (orientation:landscape){#selected{max-height:calc(100dvh - 126px - var(--edge-top) - var(--edge-bottom));width:310px}#mode-banner{width:310px;max-width:calc(100% - var(--edge-left) - var(--edge-right))}.build-item{min-height:76px}.build-item .build-limit{grid-column:2}.selected-top{padding:0}.selected-actions{top:48px}.skill>svg{width:20px;height:20px}}
+
+/* The hero replaces the kingdom dock while selected; it never adds a third HUD row. */
+.hero-open .command-row,.hero-open .build-dock,.hero-open footer{display:none}
+#hero-entry-status{display:block;font-size:10px;white-space:nowrap}#hero-toggle{border-color:#9cb9a8;background:#e5eee1}
+#hero-panel{width:440px;max-width:100%;margin-left:auto;padding:10px 12px;background:#f7f7ebf5}
+.hero-header{display:flex;gap:10px;align-items:center}.hero-header>div{flex:1;min-width:0}.hero-header strong{display:block;font-size:16px}.hero-header small{display:block;font-size:12px;color:#546b5c;margin:3px 0}.hero-header button{min-height:48px;min-width:54px;padding:7px 10px;border:1px solid #b6c9b6;border-radius:8px;background:#edf3e5;font-size:14px}
+#hero-feedback{font-size:12px;line-height:1.4;margin:7px 0;color:#476455;min-height:17px}
+#hero-skills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#hero-skills button{position:relative;min-height:58px;padding:5px;border:1px solid #92ae9b;border-radius:9px;background:linear-gradient(135deg,#315f5b,#213c3b);color:#fff8df;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;overflow:hidden}
+#hero-skills button:nth-child(2){background:linear-gradient(135deg,#806081,#473e5c)}#hero-skills button:nth-child(3){background:linear-gradient(135deg,#8560a6,#413759)}#hero-skills button:nth-child(4){background:linear-gradient(135deg,#aa7e37,#67532e)}
+#hero-skills button>span{font-family:Georgia,serif;font-size:23px;font-weight:700;line-height:1}#hero-skills small{font-size:12px;white-space:nowrap}#hero-skills b{position:absolute;inset:0;display:grid;place-items:center;background:#172d28bf;font-size:16px;text-shadow:0 1px 3px #000}#hero-skills b:empty{display:none}#hero-skills button:disabled{filter:saturate(.45)}#hero-skills button.active-skill{filter:none;outline:2px solid #ebca78;outline-offset:-3px}#hero-skills button.active-skill b{background:#8b662b99}
+@media(max-width:900px),(max-height:550px) and (orientation:landscape),(pointer:coarse) and (max-width:1200px){
+  .skill-group{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.skill{padding:5px;min-width:0;font-size:12px;justify-content:center}.skill>svg{display:none}
+  #game.hero-open{--hud-bottom:150px}.hero-open .bottom-area{display:block}#hero-panel{width:100%;padding:8px}.hero-header{gap:7px}.hero-header strong{font-size:14px}.hero-header button{font-size:13px;min-width:52px;padding:6px}.hero-header small{font-size:11px}#hero-skills small{font-size:11px}#hero-feedback{font-size:11px}
+  .hero-open #selected{display:none}
+}
+@media(max-height:550px) and (orientation:landscape){
+  .command-row{flex:1;min-width:0}.skill{min-width:0}.dock-end{gap:4px}#build-toggle{min-width:64px}#start-wave{min-width:105px}
+  #game.hero-open{--hud-bottom:98px}#hero-panel{display:grid;grid-template-columns:190px 1fr;column-gap:10px;align-items:center}#hero-feedback{grid-column:1/-1;grid-row:2;margin:3px 0 0}.hero-header strong{font-size:12px}.hero-header{gap:4px}.hero-header button{min-width:46px;padding:4px;font-size:12px}#hero-skills button{min-height:54px}
+}

@@ -1,4 +1,5 @@
 import {CONFIG as C} from './config.js';
+import {walkable,fillWalkField,clearWalkSegment} from './walk-field.js';
 const N=C.size,K=C.infantry,DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
 const cell=(x,z)=>Math.round(z)*N+Math.round(x);
 export class Infantry {
@@ -9,11 +10,9 @@ export class Infantry {
     this.squads=new Map();this.soldiers=Array.from({length:K.capacity},(_,slot)=>({slot,barracksId:0,generation:0,hp:0,maxHp:K.hp,x:0,z:0,facing:0,moving:false,marching:true,blocked:false,target:-1,targetGeneration:0,cooldown:0,windup:0,lastAttack:-1e6,lastHit:-1e6,deathAt:-1e6}));
     this.normalizeRally();this.ensureField();this.sync();
   }
-  empty(x,z){return Number.isInteger(x)&&Number.isInteger(z)&&x>=0&&z>=0&&x<N&&z<N&&!this.sim.occupancy[z*N+x];}
+  empty(x,z){return walkable(this.sim,x,z);}
   normalizeRally(){const r=this.sim.rally;let x=Math.round(r.x),z=Math.round(r.z);if(!this.empty(x,z)){let best=Infinity;for(let i=0;i<N*N;i++)if(!this.sim.occupancy[i]){const d=(i%N-r.x)**2+(Math.floor(i/N)-r.z)**2;if(d<best){best=d;x=i%N;z=Math.floor(i/N);}}}this.sim.rally={x,z};}
-  fill(field,x,z){field.fill(-1);if(!this.empty(x,z))return;let read=0,write=0;const start=z*N+x;field[start]=0;this.queue[write++]=start;
-    while(read<write){const i=this.queue[read++],cx=i%N,cz=Math.floor(i/N);for(const [dx,dz] of DIRS){const nx=cx+dx,nz=cz+dz,j=nz*N+nx;if(this.empty(nx,nz)&&field[j]<0){field[j]=field[i]+1;this.queue[write++]=j;}}}
-  }
+  fill(field,x,z){fillWalkField(this.sim,field,this.queue,x,z);}
   ensureField(){const s=this.sim,r=s.rally;if(this.revision===s.occupancyRevision&&this.rallyX===r.x&&this.rallyZ===r.z)return;this.fill(this.field,r.x,r.z);this.revision=s.occupancyRevision;this.rallyX=r.x;this.rallyZ=r.z;this.fieldBuilds++;}
   exit(b,field=this.field){let best=-1,cost=Infinity;const size=C.buildings.barracks.size;for(let z=b.z-1;z<=b.z+size;z++)for(let x=b.x-1;x<=b.x+size;x++){
     if(x!==b.x-1&&x!==b.x+size&&z!==b.z-1&&z!==b.z+size)continue;
@@ -37,7 +36,7 @@ export class Infantry {
     }
   }
   spawn(a,b,i){this.release(a);a.generation++;a.maxHp=K.hp*(1+(b.level-1)*K.hpPerLevel);a.hp=a.maxHp;a.x=i%N;a.z=Math.floor(i/N);a.marching=true;a.cooldown=0;a.lastHit=-1e6;a.lastAttack=-1e6;a.deathAt=-1e6;a.blocked=false;}
-  clearSegment(x,z,tx,tz){const steps=Math.max(1,Math.ceil(Math.hypot(tx-x,tz-z)/.18));for(let j=0;j<=steps;j++)if(!this.empty(Math.round(x+(tx-x)*j/steps),Math.round(z+(tz-z)*j/steps)))return false;return true;}
+  clearSegment(x,z,tx,tz){return clearWalkSegment(this.sim,x,z,tx,tz);}
   move(a,x,z,dt){const dx=x-a.x,dz=z-a.z,length=Math.hypot(dx,dz);if(length<.025)return true;const step=Math.min(length,K.speed*dt),nx=a.x+dx/length*step,nz=a.z+dz/length*step;
     if(!this.clearSegment(a.x,a.z,nx,nz)){a.blocked=true;return false;}a.x=nx;a.z=nz;a.facing=Math.atan2(dx,dz);a.moving=true;return length<=step+.025;
   }

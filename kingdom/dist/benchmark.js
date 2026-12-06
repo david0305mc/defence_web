@@ -14,7 +14,7 @@ export class BattleFixture {
   constructor(scenario='splash',seed=DEFAULT_SEED) {
     if(!Object.hasOwn(SCENARIOS,scenario))throw Error('Unknown benchmark scenario');
     this.scenario=scenario;this.seed=seed>>>0;this.target=500;this.recycled=0;this.replenished=0;
-    const s=this.sim=new Kingdom(null,{random:seededRandom(this.seed)});
+    const s=this.sim=new Kingdom(null,{random:seededRandom(this.seed),heroEnabled:false});
     s.buildings=[];s.nextId=1;s.add('keep',11,11);
     if(scenario!=='movement'){
       for(let x=8;x<=16;x++){s.add('wall',x,8);s.add('wall',x,16);}

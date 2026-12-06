@@ -6,6 +6,12 @@ export const CONFIG = {
   entranceBorder:3,
   towerLimits:{1:{archer:3,cannon:2,frost:2},2:{archer:4,cannon:3,frost:3}},
   infantry:{capacity:18,perBarracks:3,hp:100,hpPerLevel:.3,speed:2.2,reach:1.05,acquire:2.4,windup:.22,reinforceSeconds:18},
+  // Original guardian; Nasus-inspired mechanics adapted to this prototype.
+  hero:{name:'카룬',title:'황혼의 파수꾼',hp:650,damage:32,interval:1.1,windup:.28,speed:2.7,reach:1.25,leash:3.8,blockCount:3,reviveSeconds:22,lifesteal:.12,maxStacks:100000,
+    q:{name:'영혼 수확',cooldown:6,duration:8,bonus:55,normalStacks:3,eliteStacks:9},
+    w:{name:'쇠약의 낙인',cooldown:10,duration:5,range:6,moveFactor:.25,attackFactor:.5,bossStrength:.5},
+    e:{name:'황혼의 불꽃',cooldown:12,duration:5,range:6,radius:2.3,impact:30,dps:12,vulnerability:.2},
+    r:{name:'거신의 각성',cooldown:45,duration:10,health:350,radius:2.3,dps:16,damageReduction:.25,qRecovery:2,reachBonus:.35}},
   retaliation:{radius:7.5,duration:8,cooldown:3,maxSteps:12,cacheSize:32,buildsPerTick:2},
   offlineCap:7200, economyInterval:1, maxWaves:20,
   // Fusion is experimental balance; resource upgrade levels remain independent.
