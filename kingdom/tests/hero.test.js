@@ -6,7 +6,7 @@ import {witherFactor} from '../dist/hero.js';
 import {HeroView} from '../dist/hero-view.js';
 import * as THREE from '../dist/vendor/three.module.js';
 const H=C.hero;
-function arena(){const s=new Kingdom(null,{random:()=>.5});s.buildings=s.buildings.filter(b=>b.type==='keep');s.auto=false;s.running=true;s.rebuildOccupancy();s.infantry.tick(0);s.hero.moveTo(8,6);advance(s,4);s.startWave();s.spawnTimer=Infinity;s.spawned=0;return s;}
+function arena(){const s=new Kingdom(null,{random:()=>.5});s.buildings=s.buildings.filter(b=>b.type==='keep');s.auto=false;s.setHeroAutoSkills(false);s.running=true;s.rebuildOccupancy();s.infantry.tick(0);s.hero.moveTo(8,6);advance(s,4);s.startWave();s.spawnTimer=Infinity;s.spawned=0;return s;}
 function advance(s,seconds){for(let j=0;j<Math.ceil(seconds/C.tick);j++){s.tick(C.tick);s.events.length=0;}}
 function enemy(s,x=s.hero.x+.6,z=s.hero.z,hp=1000,role='normal'){const i=s.free.at(-1);s.spawn(role==='boss',role==='siege',role==='ranged');s.units.x[i]=x;s.units.z[i]=z;s.units.hp[i]=s.units.maxHp[i]=hp;s.indexUnits();return {target:i,generation:s.units.generation[i]};}
 function heroTick(s,seconds){for(let j=0;j<Math.ceil(seconds/C.tick);j++){s.time+=C.tick;s.hero.tick(C.tick);}}
@@ -84,9 +84,37 @@ test('hero occupies placement/ruin-repair cells and cannot cast outside battle o
   const s=arena(),h=s.hero;s.state='preparation';const x=Math.round(h.x),z=Math.round(h.z),before={...s.resources};assert.match(s.build('wall',x,z).error,/영웅/);assert.deepEqual(s.resources,before);assert.ok(h.cast('q').error);s.state='battle';h.hurt(99999);for(const k of ['q','w','e','r'])assert.ok(h.cast(k).error);
 });
 test('save v5 preserves only earned growth and rejects malformed hero data; restart uses preparation',()=>{
-  const s=arena();s.hero.stacks=123;s.hero.cast('r');const raw=s.serialize(),restored=new Kingdom(raw);assert.deepEqual(raw.hero,{stacks:123});assert.equal(restored.state,'preparation');assert.equal(restored.hero.stacks,123);assert.equal(restored.hero.rTime,0);assert.equal(restored.hero.hp,H.hp);
+  const s=arena();s.hero.stacks=123;s.hero.cast('r');const raw=s.serialize(),restored=new Kingdom(raw);assert.deepEqual(raw.hero,{stacks:123,autoSkills:false});assert.equal(restored.state,'preparation');assert.equal(restored.hero.stacks,123);assert.equal(restored.hero.rTime,0);assert.equal(restored.hero.hp,H.hp);
   for(const hero of [null,{}, {stacks:-1},{stacks:1.5},{stacks:H.maxStacks+1},{stacks:Infinity}])assert.throws(()=>new Kingdom({...raw,hero}));
 });
 test('bounded hero rendering shows spells, clears recycled targets and never changes simulation',()=>{
-  const s=arena(),h=s.hero,scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),view=new HeroView(scene),p=enemy(s);h.cast('w',p);h.cast('e',{x:h.x,z:h.z});h.cast('r');const snapshot=()=>JSON.stringify({...s.serialize(),lastSavedAt:0}),before=snapshot();view.update(s,camera);assert.equal(snapshot(),before);assert.equal(view.body.count,18);assert.equal(view.flames.count,24);assert.equal(scene.children.length,12);assert.equal(view.wither.visible,true);s.damageUnit(p.target,99999);enemy(s);view.update(s,camera);assert.equal(view.wither.visible,false);h.hurt(99999);s.time+=1;view.update(s,camera);assert.equal(view.body.count,0);assert.equal(view.aura.visible,false);assert.equal(view.zone.visible,true);assert.equal(view.health.visible,false);
+  const s=arena(),h=s.hero,scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),view=new HeroView(scene),p=enemy(s);h.cast('w',p);h.cast('e',{x:h.x,z:h.z});h.cast('r');const snapshot=()=>JSON.stringify({...s.serialize(),lastSavedAt:0}),before=snapshot();view.update(s,camera);assert.equal(snapshot(),before);assert.equal(view.body.count,22);assert.equal(view.flames.count,24);assert.equal(scene.children.length,12);assert.equal(view.wither.visible,true);s.damageUnit(p.target,99999);enemy(s);view.update(s,camera);assert.equal(view.wither.visible,false);h.hurt(99999);s.time+=1;view.update(s,camera);assert.equal(view.body.count,0);assert.equal(view.aura.visible,false);assert.equal(view.zone.visible,true);assert.equal(view.health.visible,false);
+});
+
+test('automatic skills default on, preserve preference and accept older v5 saves',()=>{
+ const s=new Kingdom();assert.equal(s.hero.autoSkills,true);s.setHeroAutoSkills(false);assert.equal(new Kingdom(s.serialize()).hero.autoSkills,false);const raw=s.serialize();delete raw.hero.autoSkills;assert.equal(new Kingdom(raw).hero.autoSkills,true);assert.throws(()=>new Kingdom({...raw,hero:{stacks:0,autoSkills:'yes'}}));assert.ok(s.setHeroAutoSkills(1).error);assert.equal(s.hero.autoSkills,false);
+});
+test('automatic Q switches to a nearby killable target and earns stacks without input',()=>{
+ const s=arena(),h=s.hero,a=enemy(s,h.x+.4,h.z,500),b=enemy(s,h.x+.7,h.z,80);h.target=a.target;h.targetGeneration=a.generation;s.setHeroAutoSkills(true);heroTick(s,.5);assert.equal(s.units.active[b.target],0);assert.equal(h.stacks,3);assert.ok(s.units.hp[a.target]>0);
+});
+test('automatic Q holds for a last hit but is used against bosses',()=>{
+ const s=arena(),h=s.hero,p=enemy(s,undefined,undefined,500);s.setHeroAutoSkills(true);heroTick(s,.1);assert.equal(h.cooldowns.q,0);s.units.boss[p.target]=1;heroTick(s,.3);assert.ok(h.cooldowns.q>0);assert.ok(h.rTime>0);
+});
+test('automatic W prioritizes nearby special enemies and E finds a crowd',()=>{
+ const s=arena(),h=s.hero;enemy(s,h.x+.7,h.z,1000);const special=enemy(s,h.x+2,h.z,1000,'siege');enemy(s,h.x+2.3,h.z,1000);s.setHeroAutoSkills(true);heroTick(s,.04);assert.equal(h.wTarget,special.target);assert.ok(s.units.wither[special.target]>0);assert.ok(h.zone.remaining>0);assert.equal(h.rTime,0);
+});
+test('automatic E and R are conserved for isolation, used when surrounded or wounded',()=>{
+ const s=arena(),h=s.hero;enemy(s,undefined,undefined,1000);s.setHeroAutoSkills(true);heroTick(s,.04);assert.equal(h.zone.remaining,0);assert.equal(h.rTime,0);h.hp=H.hp*.3;heroTick(s,.3);assert.ok(h.rTime>0);
+ const t=arena(),g=t.hero;for(let j=0;j<4;j++)enemy(t,g.x+.6+j*.15,g.z,1000);t.setHeroAutoSkills(true);heroTick(t,.04);assert.ok(g.rTime>0);assert.ok(g.zone.remaining>0);
+});
+test('movement cancels the attack and suppresses automatic pursuit and new skill casts',()=>{
+ const s=arena(),h=s.hero;enemy(s,undefined,undefined,80);s.setHeroAutoSkills(true);h.windup=.2;h.lastAttack=s.time;assert.deepEqual(s.moveHero(4,6),{});assert.equal(h.windup,0);assert.ok(h.lastAttack<0);heroTick(s,.5);assert.ok(h.x<7);assert.equal(h.target,-1);assert.deepEqual(h.cooldowns,{q:0,w:0,e:0,r:0});assert.equal(h.stacks,0);
+});
+test('automatic OFF still permits basic attacks, while preparation and death never auto-cast',()=>{
+ const s=arena(),h=s.hero,p=enemy(s,undefined,undefined,1000);heroTick(s,.5);assert.ok(s.units.hp[p.target]<1000);assert.deepEqual(h.cooldowns,{q:0,w:0,e:0,r:0});s.setHeroAutoSkills(true);s.state='preparation';heroTick(s,.2);assert.deepEqual(h.cooldowns,{q:0,w:0,e:0,r:0});s.state='battle';h.hurt(99999);heroTick(s,.2);assert.deepEqual(h.cooldowns,{q:0,w:0,e:0,r:0});
+});
+test('weapon stays rigid through anticipation and recovery; display motion preserves simulation',()=>{
+ const s=arena(),h=s.hero,view=new HeroView(new THREE.Scene()),camera=new THREE.PerspectiveCamera(),a=new THREE.Matrix4(),b=new THREE.Matrix4(),pa=new THREE.Vector3(),pb=new THREE.Vector3();view.update(s,camera);let distance;
+ h.lastAttack=s.time;for(const elapsed of [0,.12,.28,.4,.65]){s.time=h.lastAttack+elapsed;view.update(s,camera);view.body.getMatrixAt(19,a);view.body.getMatrixAt(20,b);pa.setFromMatrixPosition(a);pb.setFromMatrixPosition(b);const d=pa.distanceTo(pb);if(distance===undefined)distance=d;else assert.ok(Math.abs(d-distance)<.0001);}
+ const x=h.x;h.x+=.1;h.facing=-Math.PI+.05;view.displayFacing=Math.PI-.05;view.update(s,camera,1/60);assert.ok(view.displayX>x&&view.displayX<h.x);assert.ok(Math.abs(view.displayFacing-Math.PI)<.1);assert.equal(h.x,x+.1);const pose=view.displayX;view.update(s,camera,0);assert.equal(view.displayX,pose);
 });

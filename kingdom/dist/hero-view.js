@@ -3,18 +3,21 @@ import {CONFIG as C} from './config.js';
 const H=C.hero,world=v=>(v-12)*C.cellSize;
 // Code-native original stone guardian, rendered in bounded instance batches.
 const PARTS=[
-  [-.17,.24,0,.19,.46,.22,0x394b50,'leftLeg'],[.17,.24,0,.19,.46,.22,0x394b50,'rightLeg'],
+  [-.17,.38,0,.19,.26,.22,0x394b50,'leftThigh'],[.17,.38,0,.19,.26,.22,0x394b50,'rightThigh'],
+  [-.17,.15,0,.18,.24,.2,0x394b50,'leftShin'],[.17,.15,0,.18,.24,.2,0x394b50,'rightShin'],
+  [-.17,.055,.07,.23,.11,.34,0x31434a,'leftBoot'],[.17,.055,.07,.23,.11,.34,0x31434a,'rightBoot'],
   [0,.74,0,.53,.58,.32,0x425d61],[0,.65,.18,.35,.16,.08,0xc79950],
   [-.4,1.04,0,.28,.24,.4,0xc79950],[.4,1.04,0,.28,.24,.4,0xc79950],
-  [-.4,.79,0,.19,.4,.2,0x607371],[.4,.79,0,.19,.4,.2,0x607371],
+  [-.4,.79,0,.19,.4,.2,0x607371,'leftArm'],[.4,.79,0,.19,.4,.2,0x607371,'rightArm'],
   [0,1.28,0,.38,.38,.34,0x7e918a],[0,1.21,.21,.25,.21,.17,0xd1b678],
   [-.11,1.33,.19,.1,.055,.035,0x9affdf],[.11,1.33,.19,.1,.055,.035,0x9affdf],
   [0,1.52,0,.48,.12,.4,0x3b5057],[0,.95,.21,.17,.19,.07,0x73d9c2],
-  [-.49,.78,.16,.27,.36,.09,0xab864d],
+  [-.49,.78,.16,.27,.36,.09,0xab864d,'leftArm'],
   [.58,.84,.17,.07,1.55,.07,0x6d5340,'weapon'],[.58,1.5,.17,.65,.2,.16,0xd4b267,'weapon'],[.8,1.59,.17,.16,.27,.15,0xe4c786,'weapon']
 ];
 export class HeroView {
   constructor(scene){this.root=new THREE.Object3D();this.part=new THREE.Object3D();this.matrix=new THREE.Matrix4();this.color=new THREE.Color();
+    this.torso=new THREE.Object3D();this.arm=new THREE.Object3D();this.leg=new THREE.Object3D();this.knee=new THREE.Object3D();this.jointMatrix=new THREE.Matrix4();this.limbMatrix=new THREE.Matrix4();this.poseTime=0;this.gait=0;this.walkBlend=0;this.displayX=NaN;this.displayZ=NaN;this.displayFacing=0;this.displayScale=1.45;this.previousDead=false;
     const batch=(g,count)=>{const m=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8}),count);m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(m);return m;};
     this.body=batch(new THREE.BoxGeometry(1,1,1),PARTS.length);this.horns=batch(new THREE.ConeGeometry(.13,.48,5),2);this.flames=batch(new THREE.ConeGeometry(.1,.35,4),24);
     const ring=(color,opacity,disc=false)=>{const m=new THREE.Mesh(disc?new THREE.CircleGeometry(1,64):new THREE.RingGeometry(.94,1,64),new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.visible=false;scene.add(m);return m;};
@@ -23,15 +26,29 @@ export class HeroView {
     this.pathPoints=new Float32Array(C.size*C.size*6);const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(this.pathPoints,3).setUsage(THREE.DynamicDrawUsage));this.path=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0x95f3d3,transparent:true,opacity:.8,depthTest:false}));this.path.frustumCulled=false;this.path.renderOrder=6;scene.add(this.path);
   }
   place(m,x,z,r){m.position.set(world(x),.7,world(z));m.scale.setScalar(r*C.cellSize);}
-  update(sim,camera){const h=sim.hero,u=sim.units,time=sim.time,dead=h.hp<=0,age=time-h.deathAt,visible=h.enabled&&(!dead||age<.9),scale=1.45*(h.rTime>0?1.5:1),phase=time*11;
+  update(sim,camera,dt=1/60){const h=sim.hero,u=sim.units,dead=h.hp<=0;dt=Math.max(0,Math.min(.1,dt));
+    const reset=!Number.isFinite(this.displayX)||this.previousDead&&!dead||Math.hypot(h.x-this.displayX,h.z-this.displayZ)>3;
+    if(reset){this.displayX=h.x;this.displayZ=h.z;this.displayFacing=h.facing;this.poseTime=sim.time;this.gait=0;this.walkBlend=0;}
+    this.previousDead=dead;this.poseTime=Math.max(sim.time,Math.min(sim.time+C.tick,this.poseTime+dt));const time=this.poseTime,age=time-h.deathAt,visible=h.enabled&&(!dead||age<.9),blend=1-Math.exp(-18*dt),oldX=this.displayX,oldZ=this.displayZ;
+    this.displayX+=(h.x-this.displayX)*blend;this.displayZ+=(h.z-this.displayZ)*blend;this.displayFacing+=Math.atan2(Math.sin(h.facing-this.displayFacing),Math.cos(h.facing-this.displayFacing))*(1-Math.exp(-20*dt));this.displayScale+=(1.45*(h.rTime>0?1.5:1)-this.displayScale)*(1-Math.exp(-12*dt));const scale=this.displayScale;
+    this.gait+=Math.hypot(this.displayX-oldX,this.displayZ-oldZ)*C.cellSize*4;this.walkBlend+=((h.moving&&!dead?1:0)-this.walkBlend)*(1-Math.exp(-16*dt));const phase=this.gait;
     this.body.count=visible?PARTS.length:0;this.horns.count=visible?2:0;this.feet.visible=h.enabled&&!dead;this.health.visible=this.healthBack.visible=this.feet.visible;
-    if(visible){const strike=time-h.lastAttack,swing=strike>=0&&strike<.5?Math.sin(strike/.5*Math.PI):0,hit=time-h.lastHit<.18;
-      this.root.position.set(world(h.x),.34+(h.moving?Math.abs(Math.sin(phase))*.07:0),world(h.z));this.root.rotation.set(dead?Math.min(Math.PI/2,age*4):hit?.12:0,h.facing,0);this.root.scale.setScalar(scale*(dead?Math.max(.2,1-age*.5):1));this.root.updateMatrix();
-      for(let i=0;i<PARTS.length;i++){const [x,y,z,w,height,d,c,kind]=PARTS[i];this.part.position.set(x,y,z+(kind==='weapon'?swing*.3:0));this.part.rotation.set(kind==='weapon'?-swing*1.25:kind==='leftLeg'&&h.moving?Math.sin(phase)*.5:kind==='rightLeg'&&h.moving?-Math.sin(phase)*.5:0,0,0);this.part.scale.set(w,height,d);this.part.updateMatrix();this.matrix.multiplyMatrices(this.root.matrix,this.part.matrix);this.body.setMatrixAt(i,this.matrix);this.color.setHex(hit?0xffe9d0:kind==='weapon'&&(h.qReady>0||time-h.lastEmpowered<.3)?0xffe999:c);this.body.setColorAt(i,this.color);}
-      for(let i=0;i<2;i++){this.part.position.set(i? .29:-.29,1.7,0);this.part.rotation.set(0,0,i?-.3:.3);this.part.scale.setScalar(1);this.part.updateMatrix();this.matrix.multiplyMatrices(this.root.matrix,this.part.matrix);this.horns.setMatrixAt(i,this.matrix);this.color.setHex(0xc99d54);this.horns.setColorAt(i,this.color);}
+    if(visible){const strike=time-h.lastAttack,hit=time-h.lastHit<.18,smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);};
+      // One shoulder pivot carries the hand, haft and blade through anticipation, impact and recovery.
+      let swing=0;if(!dead&&strike>=0&&strike<.72){if(strike<H.windup*.72)swing=-1.15*smooth(strike/(H.windup*.72));else if(strike<H.windup+C.tick)swing=-1.15+2.35*smooth((strike-H.windup*.72)/(H.windup*.28+C.tick));else swing=1.2*(1-smooth((strike-H.windup-C.tick)/(.72-H.windup-C.tick)));}
+      const stride=Math.sin(phase)*.52*this.walkBlend,bob=(1-Math.cos(phase*2))*.018*this.walkBlend;
+      this.root.position.set(world(this.displayX),.34+bob+(dead?0:Math.sin(time*2)*.008),world(this.displayZ));this.root.rotation.set(dead?smooth(age/.65)*Math.PI/2:0,this.displayFacing,0);this.root.scale.setScalar(scale*(dead?Math.max(.2,1-age*.5):1));this.root.updateMatrix();
+      this.torso.position.set(0,.6,0);this.torso.rotation.set(hit?-.1:Math.max(0,swing)*.12,-swing*.13,Math.sin(phase)*.035*this.walkBlend);this.torso.updateMatrix();this.jointMatrix.multiplyMatrices(this.root.matrix,this.torso.matrix);
+      for(let i=0;i<PARTS.length;i++){const [x,y,z,w,height,d,c,kind='']=PARTS[i];let parent=this.jointMatrix,px=x,py=y-.6,pz=z;
+        if(/Thigh|Shin|Boot/.test(kind)){const left=kind.startsWith('left'),angle=left?stride:-stride;this.leg.position.set(x,.5,0);this.leg.rotation.set(angle,0,0);this.leg.updateMatrix();this.limbMatrix.multiplyMatrices(this.root.matrix,this.leg.matrix);px=0;py=y-.5;parent=this.limbMatrix;
+          if(!kind.endsWith('Thigh')){this.knee.position.set(0,-.24,0);this.knee.rotation.set(-Math.max(0,Math.sin(phase+(left?0:Math.PI)))*.65*this.walkBlend,0,0);this.knee.updateMatrix();this.limbMatrix.multiply(this.knee.matrix);py=y-.26;}
+        }else if(kind==='weapon'||kind==='rightArm'||kind==='leftArm'){const right=kind!=='leftArm';this.arm.position.set(right?.4:-.4,.44,0);this.arm.rotation.set(right?swing-stride*.3:-swing*.25+stride*.45,0,right?-.08:.08);this.arm.updateMatrix();this.limbMatrix.multiplyMatrices(this.jointMatrix,this.arm.matrix);parent=this.limbMatrix;px=x-(right?.4:-.4);py=y-1.04;}
+        this.part.position.set(px,py,pz);this.part.rotation.set(0,0,0);this.part.scale.set(w,height,d);this.part.updateMatrix();this.matrix.multiplyMatrices(parent,this.part.matrix);this.body.setMatrixAt(i,this.matrix);this.color.setHex(hit?0xffe9d0:kind==='weapon'&&(h.qReady>0||time-h.lastEmpowered<.3)?0xffe999:c);this.body.setColorAt(i,this.color);}
+      for(let i=0;i<2;i++){this.part.position.set(i? .29:-.29,1.1,0);this.part.rotation.set(0,0,i?-.3:.3);this.part.scale.setScalar(1);this.part.updateMatrix();this.matrix.multiplyMatrices(this.jointMatrix,this.part.matrix);this.horns.setMatrixAt(i,this.matrix);this.color.setHex(0xc99d54);this.horns.setColorAt(i,this.color);}
     }
     for(const m of [this.body,this.horns]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
-    this.place(this.feet,h.x,h.z,h.rTime>0?.85:.6);for(const m of [this.healthBack,this.health]){m.position.set(world(h.x),.35+2.05*scale,world(h.z));m.quaternion.copy(camera.quaternion);}this.health.scale.x=Math.max(0,h.hp/h.maxHp);
+    if(visible)this.body.computeBoundingSphere();
+    this.place(this.feet,this.displayX,this.displayZ,h.rTime>0?.85:.6);for(const m of [this.healthBack,this.health]){m.position.set(world(this.displayX),.35+2.05*scale,world(this.displayZ));m.quaternion.copy(camera.quaternion);}this.health.scale.x=Math.max(0,h.hp/h.maxHp);
     this.zone.visible=this.zoneEdge.visible=h.enabled&&h.zone.remaining>0;this.place(this.zone,h.zone.x,h.zone.z,H.e.radius);this.place(this.zoneEdge,h.zone.x,h.zone.z,H.e.radius);this.zoneEdge.rotation.z=time*.35;
     this.aura.visible=h.enabled&&!dead&&h.rTime>0;this.place(this.aura,h.x,h.z,H.r.radius);this.aura.material.opacity=.18+Math.sin(time*8)*.04;
     const wi=h.wTarget;this.wither.visible=h.enabled&&wi>=0&&u.active[wi]&&u.generation[wi]===h.wGeneration&&u.wither[wi]>0;if(this.wither.visible){this.place(this.wither,u.x[wi],u.z[wi],u.boss[wi]?.9:.5);this.wither.rotation.z=time*2;}

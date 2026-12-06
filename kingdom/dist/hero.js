@@ -1,10 +1,11 @@
 import {CONFIG as C} from './config.js';
 import {WALK_DIRS,walkable,fillWalkField,clearWalkSegment} from './walk-field.js';
 const H=C.hero,N=C.size,cell=(x,z)=>Math.round(z)*N+Math.round(x);
-export function validateHeroSave(value){if(!value||!Number.isInteger(value.stacks)||value.stacks<0||value.stacks>H.maxStacks)throw Error('영웅 성장 저장 오류');}
+export function validateHeroSave(value){if(!value||!Number.isInteger(value.stacks)||value.stacks<0||value.stacks>H.maxStacks||value.autoSkills!==undefined&&typeof value.autoSkills!=='boolean')throw Error('영웅 성장 저장 오류');}
 export function witherFactor(units,i,kind){if(units.wither[i]<=0)return 1;const progress=.35+.65*(1-units.wither[i]/H.w.duration),strength=units.boss[i]?H.w.bossStrength:1;return 1-(1-H.w[kind])*progress*strength;}
 export class Hero {
-  constructor(sim,{stacks=0,enabled=true}={}){
+  constructor(sim,{stacks=0,enabled=true,autoSkills=true}={}){
+    this.autoSkills=autoSkills;this.autoTimer=0;this.zoneCandidates=new Int32Array(H.auto.zoneCandidates);
     this.sim=sim;this.enabled=enabled;this.stacks=stacks;this.hp=0;this.maxHp=H.hp;this.x=12;this.z=10;this.goalX=12;this.goalZ=10;this.facing=0;this.moving=false;this.marching=false;this.blocked=false;
     this.target=-1;this.targetGeneration=0;this.attack=0;this.windup=0;this.qReady=0;this.rTime=0;this.revive=0;this.lastAttack=-1e6;this.lastHit=-1e6;this.deathAt=-1e6;this.lastEmpowered=-1e6;this.lastStackAt=-1e6;this.lastStackGain=0;this.wTarget=-1;this.wGeneration=0;
     this.cooldowns={q:0,w:0,e:0,r:0};this.zone={remaining:0,x:0,z:0};this.field=new Int16Array(N*N).fill(-1);this.scratch=new Int16Array(N*N);this.queue=new Int16Array(N*N);this.revision=-1;this.fieldBuilds=0;this.pathUntil=0;this.blockIds=new Int32Array(H.blockCount).fill(-1);this.blockGenerations=new Uint32Array(H.blockCount);
@@ -17,7 +18,7 @@ export class Hero {
   respawn(){const i=this.home();if(i<0){this.blocked=true;return false;}this.x=this.goalX=i%N;this.z=this.goalZ=Math.floor(i/N);this.hp=this.maxHp=H.hp;this.revive=0;this.rTime=0;this.qReady=0;this.moving=this.marching=this.blocked=false;this.target=-1;this.windup=0;this.attack=0;this.revision=-1;this.ensureField();return true;}
   ensureField(){if(this.revision===this.sim.occupancyRevision)return;fillWalkField(this.sim,this.field,this.queue,this.goalX,this.goalZ);this.revision=this.sim.occupancyRevision;this.fieldBuilds++;}
   moveError(x,z){if(!this.enabled||this.hp<=0)return '영웅이 부활 중입니다';if(!['preparation','battle'].includes(this.sim.state))return '결과를 확인한 뒤 이동하세요';if(!walkable(this.sim,x,z))return '영웅은 빈 땅으로 이동할 수 있어요';fillWalkField(this.sim,this.scratch,this.queue,x,z);return this.scratch[cell(this.x,this.z)]<0?'벽으로 막혀 갈 수 없는 곳이에요':null;}
-  moveTo(x,z){const error=this.moveError(x,z);if(error)return {error};this.goalX=x;this.goalZ=z;this.field.set(this.scratch);this.fieldBuilds++;this.revision=this.sim.occupancyRevision;this.marching=true;this.target=-1;this.windup=0;this.blockIds.fill(-1);this.pathUntil=this.sim.time+3;return {};}
+  moveTo(x,z){const error=this.moveError(x,z);if(error)return {error};this.goalX=x;this.goalZ=z;this.field.set(this.scratch);this.fieldBuilds++;this.revision=this.sim.occupancyRevision;this.marching=true;this.target=-1;this.windup=0;this.lastAttack=-1e6;this.blockIds.fill(-1);this.pathUntil=this.sim.time+3;return {};}
   step(x,z,dt){const dx=x-this.x,dz=z-this.z,d=Math.hypot(dx,dz);if(d<.025)return true;const step=Math.min(d,H.speed*dt),nx=this.x+dx/d*step,nz=this.z+dz/d*step;if(!clearWalkSegment(this.sim,this.x,this.z,nx,nz)){this.blocked=true;return false;}this.x=nx;this.z=nz;this.facing=Math.atan2(dx,dz);this.moving=true;return step>=d-.025;}
   route(dt){const i=cell(this.x,this.z),distance=this.field[i];if(distance<0){this.blocked=true;return;}const x=i%N,z=Math.floor(i/N);let next=i;for(const [dx,dz] of WALK_DIRS){const nx=x+dx,nz=z+dz,j=nz*N+nx;if(walkable(this.sim,nx,nz)&&this.field[j]>=0&&this.field[j]<this.field[next])next=j;}
     const straight=(next%N===x&&Math.abs(this.x-x)<.03)||(Math.floor(next/N)===z&&Math.abs(this.z-z)<.03),centered=Math.abs(this.x-x)<.03&&Math.abs(this.z-z)<.03,goal=straight||centered?next:i;
@@ -41,6 +42,28 @@ export class Hero {
   targetValid(){const s=this.sim,u=s.units,i=this.target;return i>=0&&u.active[i]&&u.generation[i]===this.targetGeneration&&Math.hypot(u.x[i]-this.goalX,u.z[i]-this.goalZ)<=H.leash&&clearWalkSegment(s,this.x,this.z,u.x[i],u.z[i]);}
   acquire(){const s=this.sim,u=s.units;let target=-1,best=Infinity;s.nearby(this.x,this.z,H.leash,i=>{if(Math.hypot(u.x[i]-this.goalX,u.z[i]-this.goalZ)>H.leash||!clearWalkSegment(s,this.x,this.z,u.x[i],u.z[i]))return;const d=(u.x[i]-this.x)**2+(u.z[i]-this.z)**2,score=this.qReady>0?u.hp[i]+d*.01:d;if(score<best){best=score;target=i;}});this.target=target;this.targetGeneration=target>=0?u.generation[target]:0;}
   endR(){this.rTime=0;this.maxHp=H.hp;if(this.hp>0)this.hp=Math.max(1,Math.min(H.hp,this.hp-H.r.health));}
+  setAutoSkills(enabled){if(typeof enabled!=='boolean')return {error:'자동 스킬 설정 오류'};this.autoSkills=enabled;this.autoTimer=0;return {};}
+  autoCast(dt){
+    if(!this.autoSkills||this.marching||this.hp<=0||this.sim.state!=='battle')return;
+    this.autoTimer-=dt;if(this.autoTimer>0)return;this.autoTimer=H.auto.interval;
+    const s=this.sim,u=s.units,reach=this.reach();let close=0,boss=-1,special=-1,specialScore=-Infinity,qTarget=-1,qHp=Infinity,candidates=0;
+    s.nearby(this.x,this.z,H.e.range,i=>{const d=Math.hypot(u.x[i]-this.x,u.z[i]-this.z);
+      if(d<=H.r.radius)close++;
+      if(d<=H.leash){const score=(u.boss[i]?3:u.siege[i]?2:u.ranged[i]?1:0)*100-d;if((u.boss[i]||u.siege[i]||u.ranged[i])&&score>specialScore){special=i;specialScore=score;}if(u.boss[i])boss=i;}
+      if(d<=reach&&u.hp[i]<qHp&&u.hp[i]<=(H.damage+H.q.bonus+this.stacks)*this.damageMultiplier(u.x[i],u.z[i])&&clearWalkSegment(s,this.x,this.z,u.x[i],u.z[i])){qTarget=i;qHp=u.hp[i];}
+      if(candidates<H.auto.zoneCandidates)this.zoneCandidates[candidates++]=i;
+    });
+    if(!this.skillError('r')&&(close>=H.auto.surrounded||close>0&&this.hp/this.maxHp<=H.auto.lowHealth||boss>=0&&Math.hypot(u.x[boss]-this.x,u.z[boss]-this.z)<=reach))this.cast('r');
+    if(!this.skillError('q')){if(qTarget>=0&&this.windup===0){this.target=qTarget;this.targetGeneration=u.generation[qTarget];this.cast('q');}else if(this.targetValid()&&Math.hypot(u.x[this.target]-this.x,u.z[this.target]-this.z)<=this.reach()&&(u.boss[this.target]||u.hp[this.target]<=(H.damage+H.q.bonus+this.stacks)*this.damageMultiplier(u.x[this.target],u.z[this.target])))this.cast('q');}
+    const wi=special>=0?special:this.targetValid()?this.target:-1;
+    if(wi>=0&&!this.skillError('w',{target:wi,generation:u.generation[wi]}))this.cast('w',{target:wi,generation:u.generation[wi]});
+    if(this.cooldowns.e<=0){let best=-1,bestCount=0;
+      for(let j=0;j<candidates;j++){const i=this.zoneCandidates[j];if(!u.active[i])continue;let count=0;s.nearby(u.x[i],u.z[i],H.e.radius,()=>count++);if(count>bestCount){best=i;bestCount=count;}}
+      if(boss>=0&&bestCount<H.auto.cluster)best=boss;
+      const reserveQ=this.qReady>0&&this.targetValid()&&u.hp[this.target]<=(H.damage+H.q.bonus+this.stacks)*this.damageMultiplier(u.x[this.target],u.z[this.target]);
+      if(!reserveQ&&best>=0&&(bestCount>=H.auto.cluster||best===boss))this.cast('e',{x:u.x[best],z:u.z[best]});
+    }
+  }
   tick(dt){if(!this.enabled)return;const s=this.sim,u=s.units;
     for(const k of ['q','w','e','r'])this.cooldowns[k]=Math.max(0,this.cooldowns[k]-dt*(k==='q'&&this.rTime>0?H.r.qRecovery:1));
     this.qReady=Math.max(0,this.qReady-dt);this.attack=Math.max(0,this.attack-dt);this.moving=false;this.blocked=false;this.blockIds.fill(-1);
@@ -48,9 +71,10 @@ export class Hero {
     if(this.rTime>0){const elapsed=Math.min(dt,this.rTime);if(s.state==='battle')s.nearby(this.x,this.z,H.r.radius,i=>s.damageUnit(i,H.r.dps*elapsed));this.rTime=Math.max(0,this.rTime-dt);if(this.rTime===0)this.endR();}
     if(this.hp<=0){this.revive=Math.max(0,this.revive-dt);if(this.revive<=0)this.respawn();return;}
     this.ensureField();if(s.state!=='battle'||this.marching){this.target=-1;this.windup=0;this.route(dt);return;}
-    if(!this.targetValid()){this.target=-1;this.windup=0;}if(this.target<0)this.acquire();
+    if(!this.targetValid()){if(this.windup>0)this.lastAttack=-1e6;this.target=-1;this.windup=0;}if(this.target<0)this.acquire();
+    this.autoCast(dt);if(!this.targetValid()){this.target=-1;this.windup=0;this.acquire();}
     if(this.target>=0){const i=this.target,d=Math.hypot(u.x[i]-this.x,u.z[i]-this.z);this.facing=Math.atan2(u.x[i]-this.x,u.z[i]-this.z);
-      if(d>this.reach()){this.windup=0;this.step(u.x[i],u.z[i],dt);}
+      if(d>this.reach()){this.windup=0;this.lastAttack=-1e6;this.step(u.x[i],u.z[i],dt);}
       else if(this.windup>0){this.windup=Math.max(0,this.windup-dt);if(this.windup===0){const q=this.qReady>0,before=u.hp[i],elite=u.boss[i]||u.siege[i]||u.ranged[i];s.damageUnit(i,H.damage+(q?H.q.bonus+this.stacks:0));const actual=Math.min(before,Math.max(0,before-u.hp[i]));this.hp=Math.min(this.maxHp,this.hp+actual*H.lifesteal);if(q){this.qReady=0;this.lastEmpowered=s.time;this.impactX=u.x[i];this.impactZ=u.z[i];if(!u.active[i]){const gain=elite?H.q.eliteStacks:H.q.normalStacks;this.lastStackGain=Math.min(gain,H.maxStacks-this.stacks);this.stacks+=this.lastStackGain;this.lastStackAt=s.time;}}}}
       else if(this.attack<=0){this.attack=H.interval;this.windup=H.windup;this.lastAttack=s.time;}
     }else this.route(dt);

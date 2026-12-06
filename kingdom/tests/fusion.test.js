@@ -6,7 +6,7 @@ import {towerStats,maxHealth,upgradeInvestment} from '../dist/tower-growth.js';
 import {createSaveStore,SAVE_KEY,BACKUP_KEY} from '../dist/save-store.js';
 
 function setup(type='archer'){
-  const s=new Kingdom(null,{random:()=>.5});s.buildings=s.buildings.filter(b=>b.type==='keep');
+  const s=new Kingdom(null,{random:()=>.5,heroEnabled:false});s.buildings=s.buildings.filter(b=>b.type==='keep');
   s.resources={gold:10000,wood:10000,stone:10000};s.auto=false;
   const a=s.add(type,10,8),b=s.add(type,14,8);s.rebuildOccupancy();return {s,a,b};
 }

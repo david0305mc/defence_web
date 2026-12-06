@@ -32,7 +32,7 @@ export class Kingdom {
     this.free=Array.from({length:C.capacity},(_,i)=>C.capacity-1-i);
     this.bucketSide=Math.ceil(C.size/2);this.head=new Int32Array(this.bucketSide**2).fill(-1);this.next=new Int32Array(C.capacity);
     this.rally={x:12,z:7};this.auto=true;this.campaignComplete=false;this.offlineReward=null;
-    if(save)this.restore(save);else this.initialKingdom();this.rebuildOccupancy();this.updateField();this.infantry=new Infantry(this);this.hero=new Hero(this,{stacks:this.heroStacks||0,enabled:heroEnabled});
+    if(save)this.restore(save);else this.initialKingdom();this.rebuildOccupancy();this.updateField();this.infantry=new Infantry(this);this.hero=new Hero(this,{stacks:this.heroStacks||0,enabled:heroEnabled,autoSkills:this.heroAutoSkills??true});
   }
   initialKingdom(){
     for(const [type,x,z] of [['keep',11,11],['archer',8,8],['archer',16,8],['cannon',16,15],['frost',8,15],['mine',9,16],['lumber',5,12],['quarry',17,12],['barracks',11,7]])this.add(type,x,z);
@@ -66,6 +66,7 @@ export class Kingdom {
   limitError(type){return this.towerCount(type)>=this.towerLimit(type)?`${C.buildings[type].name} ${this.towerCount(type)}/${this.towerLimit(type)} · ${this.keep.level<2?'성 Lv.2 강화로 한도 증가':'최대 건설 한도'}`:null;}
   moveHero(x,z){return this.hero.moveTo(x,z);}
   heroSkill(key,p){return this.hero.cast(key,p);}
+  setHeroAutoSkills(enabled){return this.hero.setAutoSkills(enabled);}
   setRally(x,z){return this.infantry.setRally(x,z);}
   build(type,x,z,rotation=0){const error=this.validate(type,x,z);if(error)return {error};if(type==='keep')return {error:'본부는 하나만 지을 수 있어요'};const limit=this.limitError(type);if(limit)return {error:limit};
     if(['mine','lumber','quarry','barracks'].includes(type)&&this.buildings.filter(b=>b.type===type).length>=this.keep.level+1)return {error:'본부 레벨에 따른 건설 한도예요'};
@@ -215,11 +216,11 @@ export class Kingdom {
     if(type==='meteor'){if(!Number.isFinite(x)||!Number.isFinite(z)||x<0||z<0||x>=C.size||z>=C.size)return {error:'지도 안을 선택해 주세요'};this.indexUnits();this.nearby(x,z,C.skills.meteor.radius,i=>this.damageUnit(i,C.skills.meteor.damage));this.events.push({type:'meteor',x,z});}
     else {for(const b of this.buildings)if(b.hp>0)b.hp=Math.min(b.maxHp,b.hp+b.maxHp*C.skills.repair.heal);this.events.push({type:'repair',x:12,z:12});}
     this.cooldowns[type]=C.skills[type].cooldown;this.version++;return {};}
-  serialize(){return {saveVersion:5,hero:{stacks:this.hero.stacks},campaignComplete:this.campaignComplete,lastSavedAt:Date.now(),resources:{...this.resources},buildings:this.buildings.map(({id,type,x,z,rotation,level,hp,maxHp,rank=1,specialization=null,targetPriority='keep'})=>({id,type,x,z,rotation,level,hp,maxHp,rank,specialization,targetPriority})),wave:this.wave,territory:this.territory,rally:{...this.rally},auto:this.auto,battleInterrupted:this.state==='battle'||(this.state==='result'&&!this.result.win),pendingResult:this.state==='result'&&this.result.win?this.result:null};}
+  serialize(){return {saveVersion:5,hero:{stacks:this.hero.stacks,autoSkills:this.hero.autoSkills},campaignComplete:this.campaignComplete,lastSavedAt:Date.now(),resources:{...this.resources},buildings:this.buildings.map(({id,type,x,z,rotation,level,hp,maxHp,rank=1,specialization=null,targetPriority='keep'})=>({id,type,x,z,rotation,level,hp,maxHp,rank,specialization,targetPriority})),wave:this.wave,territory:this.territory,rally:{...this.rally},auto:this.auto,battleInterrupted:this.state==='battle'||(this.state==='result'&&!this.result.win),pendingResult:this.state==='result'&&this.result.win?this.result:null};}
   restore(s){
     if(!s||![1,2,3,4,5].includes(s.saveVersion)||!Array.isArray(s.buildings)||s.buildings.length>625)throw Error('저장 형식 오류');
     if(!s.resources||!Object.keys(C.initialResources).every(k=>Number.isFinite(s.resources[k])&&s.resources[k]>=0&&s.resources[k]<=Number.MAX_SAFE_INTEGER))throw Error('자원 오류');
-    if(s.saveVersion>=5)validateHeroSave(s.hero);this.heroStacks=s.saveVersion>=5?s.hero.stacks:0;
+    if(s.saveVersion>=5)validateHeroSave(s.hero);this.heroStacks=s.saveVersion>=5?s.hero.stacks:0;this.heroAutoSkills=s.saveVersion>=5?s.hero.autoSkills??true:true;
     const ids=new Set(),occupied=new Set();let keeps=0;
     for(const b of s.buildings){const d=C.buildings[b.type];if(!d||!Number.isInteger(b.id)||b.id<=0||ids.has(b.id)||![b.x,b.z,b.rotation,b.level].every(Number.isInteger)||b.x<0||b.z<0||b.x+d.size>C.size||b.z+d.size>C.size||b.level<1||b.level>5||!Number.isFinite(b.hp)||!Number.isFinite(b.maxHp)||b.maxHp<=0||b.hp<0||b.hp>b.maxHp)throw Error('건물 오류');ids.add(b.id);if(b.type==='keep')keeps++;for(let z=b.z;z<b.z+d.size;z++)for(let x=b.x;x<b.x+d.size;x++){const i=z*C.size+x;if(occupied.has(i))throw Error('중복 점유');occupied.add(i);}}
     if(keeps!==1||!Number.isInteger(s.wave)||s.wave<1||s.wave>C.maxWaves||!Number.isInteger(s.territory)||s.territory<7||s.territory>10||!Number.isFinite(s.lastSavedAt))throw Error('진행 오류');

@@ -8,6 +8,7 @@ export const CONFIG = {
   infantry:{capacity:18,perBarracks:3,hp:100,hpPerLevel:.3,speed:2.2,reach:1.05,acquire:2.4,windup:.22,reinforceSeconds:18},
   // Original guardian; Nasus-inspired mechanics adapted to this prototype.
   hero:{name:'카룬',title:'황혼의 파수꾼',hp:650,damage:32,interval:1.1,windup:.28,speed:2.7,reach:1.25,leash:3.8,blockCount:3,reviveSeconds:22,lifesteal:.12,maxStacks:100000,
+    auto:{interval:.2,cluster:3,surrounded:4,lowHealth:.4,zoneCandidates:8},
     q:{name:'영혼 수확',cooldown:6,duration:8,bonus:55,normalStacks:3,eliteStacks:9},
     w:{name:'쇠약의 낙인',cooldown:10,duration:5,range:6,moveFactor:.25,attackFactor:.5,bossStrength:.5},
     e:{name:'황혼의 불꽃',cooldown:12,duration:5,range:6,radius:2.3,impact:30,dps:12,vulnerability:.2},

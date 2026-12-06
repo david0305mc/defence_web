@@ -6,7 +6,7 @@ import {CONFIG as C} from '../dist/config.js';
 import {EnemyEffects} from '../dist/enemy-effects.js';
 
 function arena({boss=false,ranged=true}={}){
-  const s=new Kingdom(null,{random:()=>.5});s.buildings=s.buildings.filter(b=>b.type==='keep');const wall=s.add('wall',10,8);s.rebuildOccupancy();s.updateField();
+  const s=new Kingdom(null,{random:()=>.5,heroEnabled:false});s.buildings=s.buildings.filter(b=>b.type==='keep');const wall=s.add('wall',10,8);s.rebuildOccupancy();s.updateField();
   s.auto=false;s.running=true;s.startWave();s.spawnTimer=Infinity;s.spawned=s.waveConfig.count;s.spawn(boss,false,ranged);const i=s.units.active.findIndex(Boolean);s.units.x[i]=10;s.units.z[i]=boss?7:4.5;s.units.scanCooldown[i]=0;
   if(boss)s.directions[7*C.size+10]=8*C.size+10;return {s,wall,i};
 }

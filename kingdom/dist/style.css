@@ -152,6 +152,9 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 /* The hero replaces the kingdom dock while selected; it never adds a third HUD row. */
 .hero-open .command-row,.hero-open .build-dock,.hero-open footer{display:none}
 #hero-entry-status{display:block;font-size:10px;white-space:nowrap}#hero-toggle{border-color:#9cb9a8;background:#e5eee1}
+#hero-auto[aria-pressed="true"]{background:#355c4d;color:#fff8df;border-color:#355c4d;white-space:nowrap}
+#hero-skills button.auto-ready:disabled{filter:none;opacity:1;cursor:default}
+#hero-skills button:disabled{opacity:1}
 #hero-panel{width:440px;max-width:100%;margin-left:auto;padding:10px 12px;background:#f7f7ebf5}
 .hero-header{display:flex;gap:10px;align-items:center}.hero-header>div{flex:1;min-width:0}.hero-header strong{display:block;font-size:16px}.hero-header small{display:block;font-size:12px;color:#546b5c;margin:3px 0}.hero-header button{min-height:48px;min-width:54px;padding:7px 10px;border:1px solid #b6c9b6;border-radius:8px;background:#edf3e5;font-size:14px}
 #hero-feedback{font-size:12px;line-height:1.4;margin:7px 0;color:#476455;min-height:17px}
