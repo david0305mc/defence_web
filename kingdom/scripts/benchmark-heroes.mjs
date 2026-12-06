@@ -7,7 +7,7 @@ import os from 'node:os';
 const results=[];
 for(const id of ['duelist','ranger'])for(const count of [500,1000,2000]){
  const f=new BattleFixture('splash',20261206),s=f.sim,view=new HeroView(new THREE.Scene()),camera=new THREE.PerspectiveCamera(),ticks=new Samples(),render=new Samples();s.wave=20;f.target=count;s.hero=new Hero(s,{selected:id});const h=s.hero;
- const front=()=>{h.x=h.goalX=12;h.z=h.goalZ=5;h.marching=false;h.revision=-1;h.ensureField();};front();f.refill();let invalid=0,overlaps=0,heroOverlaps=0,deaths=0,wasAlive=true,casts=0;const cast=h.castSpecial.bind(h);h.castSpecial=key=>{const result=cast(key);if(!result.error)casts++;return result;};
+ const front=()=>{h.x=h.goalX=12;h.z=h.goalZ=5;h.marching=false;h.revision=-1;h.ensureField();};front();f.refill();let invalid=0,overlaps=0,heroOverlaps=0,deaths=0,wasAlive=true;const casts={q:0,w:0,e:0,r:0},cast=h.castSpecial.bind(h);h.castSpecial=(key,p)=>{const result=cast(key,p);if(!result.error)casts[key]++;return result;};
  for(let t=0;t<1200;t++){
   let start=performance.now();f.tick();if(t>=300)ticks.add(performance.now()-start);s.events.length=0;
   start=performance.now();view.update(s,camera,1/30);if(t>=300)render.add(performance.now()-start);

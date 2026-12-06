@@ -24,7 +24,7 @@ export class Kingdom {
     this.cooldowns={meteor:0,repair:0};this.events=[];this.occupancy=new Int32Array(C.size*C.size);this.field=new Float32Array(C.size*C.size);this.directions=new Int32Array(C.size*C.size);this.dirty=true;this.version=0;this.savedVersion=0;
     this.units={};for(const k of ['x','z','hp','maxHp','slow','slowFactor','attack','phase','lastHit','lastAttack','facing'])this.units[k]=new Float32Array(C.capacity);
     this.units.siege=new Uint8Array(C.capacity);this.units.attacking=new Uint8Array(C.capacity);this.units.ranged=new Uint8Array(C.capacity);
-    for(const k of ['cast','castX','castZ','specialCooldown','scanCooldown','wither'])this.units[k]=new Float32Array(C.capacity);
+    for(const k of ['cast','castX','castZ','specialCooldown','scanCooldown','wither','stun'])this.units[k]=new Float32Array(C.capacity);
     this.units.castTarget=new Int32Array(C.capacity);
     this.units.retaliateTarget=new Int32Array(C.capacity);this.units.retaliateUntil=new Float64Array(C.capacity);this.units.retaliateReadyAt=new Float64Array(C.capacity);
     this.stones=Array.from({length:C.enemyProjectileCapacity},()=>({active:false,age:0,target:0,x:0,z:0,fromX:0,fromZ:0}));this.pendingStones=0;
@@ -167,7 +167,7 @@ export class Kingdom {
     }this.dirty=false;
   }
   startWave(){if(this.state!=='preparation'||this.campaignComplete||this.wave>C.maxWaves)return false;this.waveSpawns=planWave(this.waveConfig,this.random);this.state='battle';this.result=null;this.spawned=0;this.spawnTimer=0;this.waveKills=0;this.version++;return true;}
-  spawn(boss=false,siege=false,ranged=false,lane=null,front=this.waveConfig.fronts[0]){if(!this.free.length)return false;const i=this.free.pop(),u=this.units;u.active[i]=1;u.wither[i]=0;u.boss[i]=boss?1:0;u.siege[i]=!boss&&siege?1:0;u.ranged[i]=!boss&&!siege&&ranged?1:0;u.retaliateTarget[i]=0;u.retaliateUntil[i]=0;u.retaliateReadyAt[i]=0;u.cast[i]=0;u.castTarget[i]=0;u.castX[i]=0;u.castZ[i]=0;u.specialCooldown[i]=C.bossSlam.initialCooldown;u.scanCooldown[i]=i%12*C.tick;u.attacking[i]=0;u.lastAttack[i]=-1e6;u.facing[i]=0;u.generation[i]++;const spread=lane??(6+this.random()*12);
+  spawn(boss=false,siege=false,ranged=false,lane=null,front=this.waveConfig.fronts[0]){if(!this.free.length)return false;const i=this.free.pop(),u=this.units;u.active[i]=1;u.wither[i]=0;u.stun[i]=0;u.boss[i]=boss?1:0;u.siege[i]=!boss&&siege?1:0;u.ranged[i]=!boss&&!siege&&ranged?1:0;u.retaliateTarget[i]=0;u.retaliateUntil[i]=0;u.retaliateReadyAt[i]=0;u.cast[i]=0;u.castTarget[i]=0;u.castX[i]=0;u.castZ[i]=0;u.specialCooldown[i]=C.bossSlam.initialCooldown;u.scanCooldown[i]=i%12*C.tick;u.attacking[i]=0;u.lastAttack[i]=-1e6;u.facing[i]=0;u.generation[i]++;const spread=lane??(6+this.random()*12);
     u.x[i]=front==='서쪽'?1:front==='동쪽'?23:spread;u.z[i]=front==='북쪽'?1:spread;
     u.maxHp[i]=(boss||u.siege[i]||u.ranged[i]?C.specialMonsterBase.hp:C.monster.hp)*this.waveConfig.hpScale*(boss?16:u.siege[i]?C.siegeMonster.hpMultiplier:u.ranged[i]?C.rangedMonster.hpMultiplier:1);u.hp[i]=u.maxHp[i];u.lastHit[i]=-1;u.slow[i]=0;u.slowFactor[i]=1;u.attack[i]=0;u.phase[i]=this.random()*6.28;this.alive++;return true;}
   indexUnits(){this.head.fill(-1);const u=this.units,s=this.bucketSide;for(let i=0;i<C.capacity;i++)if(u.active[i]){const x=Math.max(0,Math.min(s-1,(u.x[i]/2)|0)),z=Math.max(0,Math.min(s-1,(u.z[i]/2)|0)),b=z*s+x;this.next[i]=this.head[b];this.head[b]=i;}}
@@ -200,6 +200,7 @@ export class Kingdom {
     const u=this.units,n=C.size;
     for(let i=0;i<C.capacity;i++)if(u.active[i]){
       u.slow[i]=Math.max(0,u.slow[i]-dt);u.attack[i]=Math.max(0,u.attack[i]-dt*witherFactor(u,i,'attackFactor'));u.wither[i]=Math.max(0,u.wither[i]-dt);u.attacking[i]=0;
+      if(u.stun[i]>0){u.stun[i]=Math.max(0,u.stun[i]-dt);continue;}
       if(this.infantry.blocks(i)||this.hero.blocks(i))continue;
       if((u.ranged[i]||u.boss[i])&&this.tickSpecial(i,dt))continue;
       const cx=Math.max(0,Math.min(n-1,Math.round(u.x[i]))),cz=Math.max(0,Math.min(n-1,Math.round(u.z[i]))),cell=cz*n+cx;

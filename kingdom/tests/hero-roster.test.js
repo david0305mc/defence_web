@@ -29,7 +29,7 @@ test('duelist attacks faster and sweep hits at most five reachable enemies throu
  const target=ids.find(i=>s.units.active[i]);s.units.hp[target]=1000;tick(s,1.1);assert.ok(s.units.hp[target]<=1000-54);assert.equal(h.hp,h.maxHp);
 });
 test('sweep cannot hit through walls and invalid skills consume no cooldown',()=>{
- const s=arena('duelist'),h=s.hero;assert.ok(s.heroSkill('q').error);assert.ok(s.heroSkill('w').error);assert.equal(h.cooldowns.q,0);const a=enemy(s,h.x,h.z+.6),b=enemy(s,h.x+2,h.z);s.add('wall',Math.round(h.x)+1,Math.round(h.z));s.rebuildOccupancy();h.acquire();s.heroSkill('q');assert.ok(s.units.hp[a]<1000);assert.equal(s.units.hp[b],1000);
+ const s=arena('duelist'),h=s.hero;assert.ok(s.heroSkill('q').error);assert.ok(s.heroSkill('unknown').error);assert.equal(h.cooldowns.q,0);const a=enemy(s,h.x,h.z+.6),b=enemy(s,h.x+2,h.z);s.add('wall',Math.round(h.x)+1,Math.round(h.z));s.rebuildOccupancy();h.acquire();s.heroSkill('q');assert.ok(s.units.hp[a]<1000);assert.equal(s.units.hp[b],1000);
 });
 test('ranger attacks at range, prefers elites and never blocks enemies',()=>{
  const s=arena('ranger'),h=s.hero;enemy(s,h.x+.6,h.z);const boss=enemy(s,h.x+4,h.z,1000,'boss');h.acquire();assert.equal(h.target,boss);const start=[h.x,h.z];tick(s,.5);assert.equal(s.units.hp[boss],975);assert.deepEqual([h.x,h.z],start);assert.equal(h.blocks(boss),false);

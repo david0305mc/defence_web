@@ -17,11 +17,17 @@ export const CONFIG = {
   // Original selectable heroes; all numbers are prototype balance values.
   heroRoster:{
     guardian:{name:'카룬',title:'황혼의 파수꾼',role:'근접 수호 · 처치 성장',description:'적을 붙잡고 영혼 수확으로 성장합니다. 기존 QWER와 영혼을 유지합니다.',color:0x73d9c2},
-    duelist:{name:'세온',title:'바람의 검객',role:'근접 공격 · 무리 정리',description:'빠른 검격. Q 선풍 베기로 가까운 적 최대 5명을 공격합니다. 집중 공격에 주의하세요.',color:0x78cf9b,hp:420,damage:27,interval:.5,windup:.16,speed:3.5,reach:1.3,leash:3.8,blockCount:2,lifesteal:0,
-      q:{name:'선풍 베기',description:'반경 2칸의 적 최대 5명에게 65 피해. 벽 너머에는 닿지 않습니다.',cooldown:8,radius:2,damage:65,maxTargets:5}},
-    ranger:{name:'리아',title:'은빛 석궁 사냥꾼',role:'원거리 공격 · 정예 사냥',description:'같은 적에게 3회 명중하면 추가 피해. Q 회피 사격으로 뒤로 물러나 강화 사격합니다.',color:0xb5a1ed,hp:300,damage:25,interval:.8,windup:.18,speed:3.1,reach:4.5,leash:5.5,blockCount:0,lifesteal:0,
+    duelist:{name:'세온',title:'바람의 검객',role:'근접 공격 · 무리 정리',description:'검격 강화와 질풍 가속으로 돌파하고, 명상으로 회복하는 근접 검객입니다.',color:0x78cf9b,hp:420,damage:27,interval:.5,windup:.16,speed:3.5,reach:1.3,leash:3.8,blockCount:2,lifesteal:0,
+      q:{name:'선풍 베기',description:'반경 2칸의 적 최대 5명에게 65 피해. 벽 너머에는 닿지 않습니다.',cooldown:8,radius:2,damage:65,maxTargets:5},
+      w:{name:'고요한 명상',description:'3초간 정지해 초당 45 회복, 받는 피해 60% 감소. 이동·공격 명령이나 다른 스킬로 중단.',cooldown:16,duration:3,healPerSecond:45,damageReduction:.6},
+      e:{name:'바람의 칼날',description:'6초간 기본 공격에 22 추가 피해.',cooldown:12,duration:6,bonus:22},
+      r:{name:'질풍 해방',description:'8초간 공격 속도 60%·이동 속도 35% 증가, Q 회복 2배.',cooldown:40,duration:8,attackSpeed:1.6,moveSpeed:1.35,qRecovery:2}},
+    ranger:{name:'리아',title:'은빛 석궁 사냥꾼',role:'원거리 공격 · 정예 사냥',description:'은화살 3연타로 정예를 사냥하고, 회피와 밀쳐내기로 거리를 확보합니다.',color:0xb5a1ed,hp:300,damage:25,interval:.8,windup:.18,speed:3.1,reach:4.5,leash:5.5,blockCount:0,lifesteal:0,
       passive:{hits:3,flat:24,healthFraction:.025,maxBonus:100},
-      q:{name:'회피 사격',description:'표적 반대 방향으로 최대 1.5칸 회피하고 70 피해. 장애물 앞에서는 멈춥니다.',cooldown:7,distance:1.5,damage:70}}
+      q:{name:'회피 사격',description:'표적 반대 방향으로 최대 1.5칸 회피하고 70 피해. 장애물 앞에서는 멈춥니다.',cooldown:7,distance:1.5,damage:70},
+      w:{name:'은화살 집중',description:'기본 공격 3연타 추가 피해 유지. 사용 시 6초간 2타마다 발동하고 추가 피해 50% 증가(최대 150).',cooldown:14,duration:6,hits:2,bonusMultiplier:1.5},
+      e:{name:'추방의 화살',description:'적 1명에게 60 피해, 최대 2칸 밀쳐냄. 건물 충돌 시 추가 40 피해·1.5초 기절. 보스는 밀기 대신 1초 둔화.',cooldown:12,range:5.5,damage:60,distance:2,wallDamage:40,stun:1.5,bossSlow:.5,bossSlowDuration:1},
+      r:{name:'최후의 사냥',description:'8초간 공격력 +20·공격 속도 30%·이동 속도 20% 증가, Q 회복 2배.',cooldown:40,duration:8,bonus:20,attackSpeed:1.3,moveSpeed:1.2,qRecovery:2}}
   },
   retaliation:{radius:7.5,duration:8,cooldown:3,maxSteps:12,cacheSize:32,buildsPerTick:2},
   offlineCap:7200, economyInterval:1, maxWaves:20,

@@ -176,8 +176,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contai
 }
 
 /* Single deployment slot; the modal pauses the prototype while choosing. */
-#hero-skills button[hidden]{display:none}#hero-skills.single-skill{grid-template-columns:1fr}
-#hero-skills.single-skill button{flex-direction:row;gap:14px}#hero-skills.single-skill small{font-size:14px}
+#hero-skills button[hidden]{display:none}
 #hero-roster-dialog{width:720px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;padding:28px}
 #hero-roster-dialog>p{font-size:14px;line-height:1.5}#hero-roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
 .hero-card{display:flex;flex-direction:column;text-align:left;gap:12px;padding:18px;border:2px solid #b7c7b9;border-radius:14px;background:#edf2e8;color:#233e35;font:inherit;cursor:pointer;min-width:0}
