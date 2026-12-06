@@ -16,7 +16,11 @@ export class Kingdom {
     this.state='preparation';this.preparation=C.preparationSeconds;this.running=false;this.time=0;this.spawnTimer=0;this.spawned=0;this.alive=0;this.kills=0;this.waveKills=0;this.result=null;
     this.cooldowns={meteor:0,repair:0};this.events=[];this.occupancy=new Int32Array(C.size*C.size);this.field=new Float32Array(C.size*C.size);this.directions=new Int32Array(C.size*C.size);this.dirty=true;this.version=0;this.savedVersion=0;
     this.units={};for(const k of ['x','z','hp','maxHp','slow','slowFactor','attack','phase','lastHit','lastAttack','facing'])this.units[k]=new Float32Array(C.capacity);
-    this.units.siege=new Uint8Array(C.capacity);this.units.attacking=new Uint8Array(C.capacity);
+    this.units.siege=new Uint8Array(C.capacity);this.units.attacking=new Uint8Array(C.capacity);this.units.ranged=new Uint8Array(C.capacity);
+    for(const k of ['cast','castX','castZ','specialCooldown','scanCooldown'])this.units[k]=new Float32Array(C.capacity);
+    this.units.castTarget=new Int32Array(C.capacity);
+    this.stones=Array.from({length:C.enemyProjectileCapacity},()=>({active:false,age:0,target:0,x:0,z:0,fromX:0,fromZ:0}));this.pendingStones=0;
+    this.buildingLookup=new Map();
     this.units.active=new Uint8Array(C.capacity);this.units.boss=new Uint8Array(C.capacity);this.units.generation=new Uint32Array(C.capacity);
     this.free=Array.from({length:C.capacity},(_,i)=>C.capacity-1-i);
     this.bucketSide=Math.ceil(C.size/2);this.head=new Int32Array(this.bucketSide**2);this.next=new Int32Array(C.capacity);
@@ -33,7 +37,7 @@ export class Kingdom {
   byId(id){return this.buildings.find(b=>b.id===id);}
   cells(b,fn){const s=C.buildings[b.type].size;for(let z=b.z;z<b.z+s;z++)for(let x=b.x;x<b.x+s;x++)fn(x,z);}
   center(b){const s=C.buildings[b.type].size;return {x:b.x+(s-1)/2,z:b.z+(s-1)/2};}
-  rebuildOccupancy(){this.occupancy.fill(0);for(const b of this.buildings)if(b.hp>0)this.cells(b,(x,z)=>this.occupancy[z*C.size+x]=b.id);this.dirty=true;}
+  rebuildOccupancy(){this.occupancy.fill(0);this.buildingLookup.clear();for(const b of this.buildings){this.buildingLookup.set(b.id,b);if(b.hp>0)this.cells(b,(x,z)=>this.occupancy[z*C.size+x]=b.id);}this.dirty=true;}
   affordable(cost){return Object.entries(cost).every(([r,v])=>this.resources[r]>=v);}
   pay(cost){if(!this.affordable(cost))return false;for(const [r,v] of Object.entries(cost))this.resources[r]-=v;return true;}
   validate(type,x,z,ignore=0){
@@ -80,6 +84,32 @@ export class Kingdom {
     return {building:b,refund};
   }
   combatStats(b){if(!b.combat||b.combatLevel!==b.level||b.combatRank!==rankOf(b)||b.combatBranch!==b.specialization){b.combatLevel=b.level;b.combatRank=rankOf(b);b.combatBranch=b.specialization;b.combat=towerStats(b);}return b.combat;}
+  setTargetPriority(id,priority){const b=this.byId(id);if(!b||!isFusionTower(b.type)||b.hp<=0||!['preparation','battle'].includes(this.state)||!Object.hasOwn(C.targeting,priority))return {error:'살아 있는 타워에서 유효한 우선순위를 선택해 주세요'};b.targetPriority=priority;b.target=-1;b.targetGeneration=0;this.version++;return {};}
+  selectTarget(b,p,range){const u=this.units,priority=b.targetPriority||'keep';let target=-1,best=Infinity,tie=Infinity;
+    this.nearby(p.x,p.z,range,i=>{const distance=(u.x[i]-p.x)**2+(u.z[i]-p.z)**2,score=priority==='strongest'?-u.hp[i]:priority==='ranged'?(u.ranged[i]?0:1):priority==='nearest'?distance:(u.x[i]-12)**2+(u.z[i]-12)**2;
+      if(score<best||(score===best&&(distance<tie||(distance===tie&&i<target)))){target=i;best=score;tie=distance;}});return target;}
+  buildingDistanceSquared(b,x,z){const size=C.buildings[b.type].size,dx=Math.max(b.x-.5-x,0,x-(b.x+size-.5)),dz=Math.max(b.z-.5-z,0,z-(b.z+size-.5));return dx*dx+dz*dz;}
+  rangedTarget(x,z){const r=C.rangedMonster.range;let target=null,best=r*r;
+    // Search the existing occupancy grid locally, not every building per enemy.
+    for(let cz=Math.max(0,Math.floor(z-r));cz<=Math.min(C.size-1,Math.ceil(z+r));cz++)for(let cx=Math.max(0,Math.floor(x-r));cx<=Math.min(C.size-1,Math.ceil(x+r));cx++){
+      const b=this.buildingLookup.get(this.occupancy[cz*C.size+cx]);if(!b||b.hp<=0)continue;const distance=this.buildingDistanceSquared(b,x,z);
+      if(distance<best||(distance===best&&(!target||b.id<target.id))){target=b;best=distance;}
+    }return target;
+  }
+  launchStone(i,b){const p=this.stones.find(p=>!p.active);if(!p)return false;const u=this.units;p.active=true;p.age=0;p.target=b.id;p.fromX=u.x[i];p.fromZ=u.z[i];p.x=u.castX[i];p.z=u.castZ[i];this.pendingStones++;return true;}
+  tickStones(dt){for(const p of this.stones)if(p.active){p.age+=dt;if(p.age+1e-6<C.rangedMonster.flight)continue;p.active=false;this.pendingStones--;const b=this.buildingLookup.get(p.target);if(b?.hp>0)this.damageBuilding(b,C.rangedMonster.damage);if(this.events.length<140)this.events.push({type:'stoneImpact',x:p.x,z:p.z});}}
+  tickSpecial(i,dt){const u=this.units;u.specialCooldown[i]=Math.max(0,u.specialCooldown[i]-dt);u.scanCooldown[i]=Math.max(0,u.scanCooldown[i]-dt);
+    if(u.ranged[i]&&u.cast[i]>0&&!(this.buildingLookup.get(u.castTarget[i])?.hp>0)){u.cast[i]=0;u.castTarget[i]=0;u.attack[i]=C.rangedMonster.interval;}
+    if(u.cast[i]>0){u.attacking[i]=1;u.cast[i]=Math.max(0,u.cast[i]-dt);if(u.cast[i]>1e-6)return true;u.cast[i]=0;
+      if(u.ranged[i]){const b=this.buildingLookup.get(u.castTarget[i]);if(b?.hp>0&&!this.launchStone(i,b)){u.cast[i]=C.tick;return true;}u.attack[i]=C.rangedMonster.interval;}
+      else {for(const b of this.buildings)if(b.hp>0&&this.buildingDistanceSquared(b,u.castX[i],u.castZ[i])<=C.bossSlam.radius**2)this.damageBuilding(b,C.bossSlam.damage);u.specialCooldown[i]=C.bossSlam.cooldown;u.attack[i]=C.monster.attackInterval;if(this.events.length<140)this.events.push({type:'slam',x:u.castX[i],z:u.castZ[i]});}
+      u.lastAttack[i]=this.time;return true;
+    }
+    if(!u.ranged[i])return false;
+    let b=this.buildingLookup.get(u.castTarget[i]);if(!b||b.hp<=0||this.buildingDistanceSquared(b,u.x[i],u.z[i])>C.rangedMonster.range**2){b=null;if(u.scanCooldown[i]<=0){b=this.rangedTarget(u.x[i],u.z[i]);u.castTarget[i]=b?.id||0;u.scanCooldown[i]=C.rangedMonster.scanInterval;}}
+    if(!b)return false;const size=C.buildings[b.type].size;u.attacking[i]=1;u.facing[i]=Math.atan2(b.x+(size-1)/2-u.x[i],b.z+(size-1)/2-u.z[i]);
+    if(u.attack[i]<=0){u.cast[i]=C.rangedMonster.windup;u.castX[i]=b.x+(size-1)/2;u.castZ[i]=b.z+(size-1)/2;}return true;
+  }
   repair(id){const b=this.byId(id);if(!b)return {error:'건물이 없어요'};if(b.hp>=b.maxHp)return {error:'이미 완전한 상태예요'};const cost={gold:Math.ceil((1-b.hp/b.maxHp)*25)};if(!this.pay(cost))return {error:'수리에 필요한 골드가 부족해요'};b.hp=b.maxHp;this.rebuildOccupancy();this.version++;return {};}
   demolish(id){const b=this.byId(id);if(this.state!=='preparation'||!b||b.type==='keep')return {error:'이 건물은 지금 철거할 수 없어요'};for(const [r,v]of Object.entries(C.buildings[b.type].cost))this.resources[r]+=Math.floor(v*.5*2**(rankOf(b)-1));this.buildings=this.buildings.filter(v=>v.id!==id);this.rebuildOccupancy();this.version++;return {};}
   expand(){if(this.state!=='preparation')return {error:'준비 중에 확장할 수 있어요'};if(this.territory>=10)return {error:'현재 버전의 최대 영토입니다'};if(!this.pay(C.expansion))return {error:'확장 비용: 골드 250 · 목재 180 · 석재 100'};this.territory=Math.min(10,this.territory+2);this.version++;return {};}
@@ -95,12 +125,12 @@ export class Kingdom {
     }this.dirty=false;
   }
   startWave(){if(this.state!=='preparation'||this.wave>C.maxWaves)return false;this.state='battle';this.result=null;this.spawned=0;this.spawnTimer=0;this.waveKills=0;this.version++;return true;}
-  spawn(boss=false,siege=false){if(!this.free.length)return false;const i=this.free.pop(),u=this.units;u.active[i]=1;u.boss[i]=boss?1:0;u.siege[i]=!boss&&siege?1:0;u.attacking[i]=0;u.lastAttack[i]=-1e6;u.facing[i]=0;u.generation[i]++;const spread=6+this.random()*12;
+  spawn(boss=false,siege=false,ranged=false){if(!this.free.length)return false;const i=this.free.pop(),u=this.units;u.active[i]=1;u.boss[i]=boss?1:0;u.siege[i]=!boss&&siege?1:0;u.ranged[i]=!boss&&!siege&&ranged?1:0;u.cast[i]=0;u.castTarget[i]=0;u.castX[i]=0;u.castZ[i]=0;u.specialCooldown[i]=C.bossSlam.initialCooldown;u.scanCooldown[i]=i%12*C.tick;u.attacking[i]=0;u.lastAttack[i]=-1e6;u.facing[i]=0;u.generation[i]++;const spread=6+this.random()*12;
     u.x[i]=this.direction==='서쪽'?1:this.direction==='동쪽'?23:spread;u.z[i]=this.direction==='북쪽'?1:spread;
-    u.maxHp[i]=C.monster.hp*this.waveConfig.hpScale*(boss?16:u.siege[i]?C.siegeMonster.hpMultiplier:1);u.hp[i]=u.maxHp[i];u.lastHit[i]=-1;u.slow[i]=0;u.slowFactor[i]=1;u.attack[i]=0;u.phase[i]=this.random()*6.28;this.alive++;return true;}
+    u.maxHp[i]=C.monster.hp*this.waveConfig.hpScale*(boss?16:u.siege[i]?C.siegeMonster.hpMultiplier:u.ranged[i]?C.rangedMonster.hpMultiplier:1);u.hp[i]=u.maxHp[i];u.lastHit[i]=-1;u.slow[i]=0;u.slowFactor[i]=1;u.attack[i]=0;u.phase[i]=this.random()*6.28;this.alive++;return true;}
   indexUnits(){this.head.fill(-1);const u=this.units,s=this.bucketSide;for(let i=0;i<C.capacity;i++)if(u.active[i]){const x=Math.max(0,Math.min(s-1,(u.x[i]/2)|0)),z=Math.max(0,Math.min(s-1,(u.z[i]/2)|0)),b=z*s+x;this.next[i]=this.head[b];this.head[b]=i;}}
   nearby(x,z,r,fn){const s=this.bucketSide,u=this.units;for(let bz=Math.max(0,Math.floor((z-r)/2));bz<=Math.min(s-1,Math.floor((z+r)/2));bz++)for(let bx=Math.max(0,Math.floor((x-r)/2));bx<=Math.min(s-1,Math.floor((x+r)/2));bx++){let i=this.head[bz*s+bx];while(i!==-1){const next=this.next[i];if(u.active[i]&&(u.x[i]-x)**2+(u.z[i]-z)**2<=r*r)fn(i);i=next;}}}
-  damageUnit(i,damage){const u=this.units;if(!u.active[i])return;if(damage>0){u.lastHit[i]=this.time;this.damageFeed.record(u,i,Math.min(u.hp[i],damage),u.hp[i]-damage,this.time);}u.hp[i]-=damage;if(u.hp[i]<=0){u.active[i]=0;this.free.push(i);this.alive--;this.kills++;this.waveKills++;this.resources.gold+=C.monster.gold*(u.boss[i]?12:u.siege[i]?C.siegeMonster.goldMultiplier:1);if(this.events.length<100)this.events.push({type:'death',x:u.x[i],z:u.z[i],boss:!!u.boss[i]});}}
+  damageUnit(i,damage){const u=this.units;if(!u.active[i])return;if(damage>0){u.lastHit[i]=this.time;this.damageFeed.record(u,i,Math.min(u.hp[i],damage),u.hp[i]-damage,this.time);}u.hp[i]-=damage;if(u.hp[i]<=0){u.active[i]=0;this.free.push(i);this.alive--;this.kills++;this.waveKills++;this.resources.gold+=C.monster.gold*(u.boss[i]?12:u.siege[i]?C.siegeMonster.goldMultiplier:u.ranged[i]?C.rangedMonster.goldMultiplier:1);if(this.events.length<100)this.events.push({type:'death',x:u.x[i],z:u.z[i],boss:!!u.boss[i]});}}
   damageBuilding(b,damage){if(b.hp<=0||!Number.isFinite(damage)||damage<=0)return;b.lastHit=this.time;b.hp=Math.max(0,b.hp-damage);if(b.hp===0){this.rebuildOccupancy();this.version++;this.events.push({type:'ruin',...this.center(b)});}}
   tick(dt){
     this.time+=dt;if(!this.running||this.state==='result')return;
@@ -110,22 +140,23 @@ export class Kingdom {
     this.resources.gold+=.35*dt;this.resources.wood+=.2*dt;this.resources.stone+=.12*dt;
     if(this.state==='preparation'){if(!this.waveConfig.boss&&this.auto){this.preparation-=dt;if(this.preparation<=0)this.startWave();}return;}
     if(this.state!=='battle')return;if(this.dirty)this.updateField();
-    const w=this.waveConfig;this.spawnTimer-=dt;
-    while(this.spawnTimer<=0&&this.spawned<w.count+(w.boss?1:0)){const boss=this.spawned===w.count,siege=!boss&&Math.floor((this.spawned+1)*w.siegeCount/w.count)>Math.floor(this.spawned*w.siegeCount/w.count);if(!this.spawn(boss,siege))break;this.spawned++;this.spawnTimer+=w.spawnInterval;}
+    this.tickStones(dt);const w=this.waveConfig;this.spawnTimer-=dt;
+    while(this.spawnTimer<=0&&this.spawned<w.count+(w.boss?1:0)){const boss=this.spawned===w.count,siege=!boss&&Math.floor((this.spawned+1)*w.siegeCount/w.count)>Math.floor(this.spawned*w.siegeCount/w.count);const ordinaryIndex=this.spawned-Math.floor(this.spawned*w.siegeCount/w.count),ordinaryCount=w.count-w.siegeCount,ranged=!boss&&!siege&&Math.floor((ordinaryIndex+1)*w.rangedCount/ordinaryCount)>Math.floor(ordinaryIndex*w.rangedCount/ordinaryCount);if(!this.spawn(boss,siege,ranged))break;this.spawned++;this.spawnTimer+=w.spawnInterval;}
     const u=this.units,n=C.size;
     for(let i=0;i<C.capacity;i++)if(u.active[i]){
       u.slow[i]=Math.max(0,u.slow[i]-dt);u.attack[i]=Math.max(0,u.attack[i]-dt);u.attacking[i]=0;
+      if((u.ranged[i]||u.boss[i])&&this.tickSpecial(i,dt))continue;
       const cx=Math.max(0,Math.min(n-1,Math.round(u.x[i]))),cz=Math.max(0,Math.min(n-1,Math.round(u.z[i]))),cell=cz*n+cx;
       let next=this.directions[cell];if(next<0)next=cell;const tx=next%n,tz=(next/n)|0;
       const blocking=this.byId(this.occupancy[next]||this.occupancy[cell]);
       if(blocking&&blocking.hp>0){const s=C.buildings[blocking.type].size;
         const ax=Math.max(blocking.x-.5,Math.min(blocking.x+s-.5,u.x[i])),az=Math.max(blocking.z-.5,Math.min(blocking.z+s-.5,u.z[i]));
         const dx=ax-u.x[i],dz=az-u.z[i],dist=Math.hypot(dx,dz);
-        if(dist<.66){u.attacking[i]=1;u.facing[i]=Math.atan2(blocking.x+(s-1)/2-u.x[i],blocking.z+(s-1)/2-u.z[i]);if(u.attack[i]<=0){this.damageBuilding(blocking,C.monster.damage*(u.boss[i]?7:u.siege[i]?(blocking.type==='wall'?C.siegeMonster.wallDamageMultiplier:C.siegeMonster.damageMultiplier):1));u.attack[i]=u.siege[i]?C.siegeMonster.attackInterval:C.monster.attackInterval;u.lastAttack[i]=this.time;}continue;}
+        if(dist<.66){if(u.ranged[i])continue;u.attacking[i]=1;u.facing[i]=Math.atan2(blocking.x+(s-1)/2-u.x[i],blocking.z+(s-1)/2-u.z[i]);if(u.boss[i]&&u.specialCooldown[i]<=0){u.cast[i]=C.bossSlam.windup;u.castX[i]=blocking.x+(s-1)/2;u.castZ[i]=blocking.z+(s-1)/2;u.castTarget[i]=blocking.id;continue;}if(u.attack[i]<=0){this.damageBuilding(blocking,C.monster.damage*(u.boss[i]?7:u.siege[i]?(blocking.type==='wall'?C.siegeMonster.wallDamageMultiplier:C.siegeMonster.damageMultiplier):1));u.attack[i]=u.siege[i]?C.siegeMonster.attackInterval:C.monster.attackInterval;u.lastAttack[i]=this.time;}continue;}
       }
       let dx=tx-u.x[i],dz=tz-u.z[i],length=Math.hypot(dx,dz);if(length<.01)continue;
       u.facing[i]=Math.atan2(dx,dz);
-      let speed=C.monster.speed*(u.boss[i]?.68:u.siege[i]?C.siegeMonster.speedMultiplier:1)*(u.slow[i]>0?u.slowFactor[i]:1),step=Math.min(length,speed*dt);
+      let speed=C.monster.speed*(u.boss[i]?.68:u.siege[i]?C.siegeMonster.speedMultiplier:u.ranged[i]?C.rangedMonster.speedMultiplier:1)*(u.slow[i]>0?u.slowFactor[i]:1),step=Math.min(length,speed*dt);
       // Occupancy is checked even when the shared field is stale after a destruction.
       const px=u.x[i]+dx/length*step,pz=u.z[i]+dz/length*step;
       const idx=Math.round(pz)*n+Math.round(px),occ=this.byId(this.occupancy[idx]);
@@ -133,8 +164,7 @@ export class Kingdom {
     }
     this.indexUnits();
     for(const b of this.buildings){if(!C.buildings[b.type].range||b.hp<=0)continue;b.cooldown-=dt;if(b.cooldown>0)continue;const d=this.combatStats(b),p=b.type==='barracks'?this.rally:this.center(b),range=d.range;
-      let target=b.target;
-      if(target<0||!u.active[target]||u.generation[target]!==b.targetGeneration||(u.x[target]-p.x)**2+(u.z[target]-p.z)**2>range**2){target=-1;let closest=Infinity;this.nearby(p.x,p.z,range,i=>{const dist=(u.x[i]-12)**2+(u.z[i]-12)**2;if(dist<closest){closest=dist;target=i;}});}
+      const target=this.selectTarget(b,p,range);
       if(target<0){b.cooldown=.12;continue;}b.target=target;b.targetGeneration=u.generation[target];b.cooldown=d.interval;const x=u.x[target],z=u.z[target];
       const hit=i=>{this.damageUnit(i,d.damage);if(u.active[i]&&d.slow&&(u.slow[i]<=0||d.slow<=u.slowFactor[i]+1e-6)){u.slow[i]=d.slowDuration;u.slowFactor[i]=d.slow;}};
       if(d.pierce){
@@ -143,29 +173,30 @@ export class Kingdom {
       }else if(d.splash)this.nearby(x,z,d.splash,hit);else hit(target);
       if(this.events.length<140)this.events.push({type:'shot',kind:b.type,buildingId:b.id,from:p,x,z,rank:rankOf(b),specialization:b.specialization,splash:d.splash});
     }
-    if(this.keep.hp<=0)this.finish(false);else if(this.spawned>=w.count+(w.boss?1:0)&&this.alive===0)this.finish(true);
+    if(this.keep.hp<=0)this.finish(false);else if(this.spawned>=w.count+(w.boss?1:0)&&this.alive===0&&this.pendingStones===0)this.finish(true);
   }
   finish(win){if(this.state!=='battle')return;this.state='result';const reward=win?this.waveConfig.reward:0;if(win)this.resources.gold+=reward;else{this.resources.gold=Math.max(60,Math.floor(this.resources.gold*.9));this.resources.wood=Math.max(40,this.resources.wood);this.resources.stone=Math.max(25,this.resources.stone);}
     this.result={win,reward,kills:this.waveKills,wave:this.wave,complete:win&&this.wave===10};this.version++;}
   continue(){if(this.state!=='result')return;const win=this.result.win;if(win)this.wave++;if(this.wave>10)this.wave=10;
     if(!win){for(const b of this.buildings)if(b.type==='keep')b.hp=b.maxHp;}
-    this.units.active.fill(0);this.free=Array.from({length:C.capacity},(_,i)=>C.capacity-1-i);this.alive=0;this.spawned=0;this.state='preparation';this.preparation=C.preparationSeconds;this.result=null;this.rebuildOccupancy();this.version++;}
+    this.units.active.fill(0);for(const p of this.stones)p.active=false;this.pendingStones=0;this.free=Array.from({length:C.capacity},(_,i)=>C.capacity-1-i);this.alive=0;this.spawned=0;this.state='preparation';this.preparation=C.preparationSeconds;this.result=null;this.rebuildOccupancy();this.version++;}
   skill(type,x,z){if(this.state!=='battle')return {error:'전투 중에 사용할 수 있어요'};if(!C.skills[type])return {error:'알 수 없는 스킬입니다'};if(this.cooldowns[type]>0)return {error:'스킬이 아직 준비 중이에요'};
     if(type==='meteor'){if(!Number.isFinite(x)||!Number.isFinite(z)||x<0||z<0||x>=C.size||z>=C.size)return {error:'지도 안을 선택해 주세요'};this.indexUnits();this.nearby(x,z,C.skills.meteor.radius,i=>this.damageUnit(i,C.skills.meteor.damage));this.events.push({type:'meteor',x,z});}
     else {for(const b of this.buildings)if(b.hp>0)b.hp=Math.min(b.maxHp,b.hp+b.maxHp*C.skills.repair.heal);this.events.push({type:'repair',x:12,z:12});}
     this.cooldowns[type]=C.skills[type].cooldown;this.version++;return {};}
-  serialize(){return {saveVersion:2,lastSavedAt:Date.now(),resources:{...this.resources},buildings:this.buildings.map(({id,type,x,z,rotation,level,hp,maxHp,rank=1,specialization=null})=>({id,type,x,z,rotation,level,hp,maxHp,rank,specialization})),wave:this.wave,territory:this.territory,rally:{...this.rally},auto:this.auto,battleInterrupted:this.state==='battle'||(this.state==='result'&&!this.result.win),pendingResult:this.state==='result'&&this.result.win?this.result:null};}
+  serialize(){return {saveVersion:2,lastSavedAt:Date.now(),resources:{...this.resources},buildings:this.buildings.map(({id,type,x,z,rotation,level,hp,maxHp,rank=1,specialization=null,targetPriority='keep'})=>({id,type,x,z,rotation,level,hp,maxHp,rank,specialization,targetPriority})),wave:this.wave,territory:this.territory,rally:{...this.rally},auto:this.auto,battleInterrupted:this.state==='battle'||(this.state==='result'&&!this.result.win),pendingResult:this.state==='result'&&this.result.win?this.result:null};}
   restore(s){
     if(!s||![1,2].includes(s.saveVersion)||!Array.isArray(s.buildings)||s.buildings.length>625)throw Error('저장 형식 오류');
     if(!s.resources||!Object.keys(C.initialResources).every(k=>Number.isFinite(s.resources[k])&&s.resources[k]>=0&&s.resources[k]<=Number.MAX_SAFE_INTEGER))throw Error('자원 오류');
     const ids=new Set(),occupied=new Set();let keeps=0;
     for(const b of s.buildings){const d=C.buildings[b.type];if(!d||!Number.isInteger(b.id)||b.id<=0||ids.has(b.id)||![b.x,b.z,b.rotation,b.level].every(Number.isInteger)||b.x<0||b.z<0||b.x+d.size>C.size||b.z+d.size>C.size||b.level<1||b.level>5||!Number.isFinite(b.hp)||!Number.isFinite(b.maxHp)||b.maxHp<=0||b.hp<0||b.hp>b.maxHp)throw Error('건물 오류');ids.add(b.id);if(b.type==='keep')keeps++;for(let z=b.z;z<b.z+d.size;z++)for(let x=b.x;x<b.x+d.size;x++){const i=z*C.size+x;if(occupied.has(i))throw Error('중복 점유');occupied.add(i);}}
     if(keeps!==1||!Number.isInteger(s.wave)||s.wave<1||s.wave>10||!Number.isInteger(s.territory)||s.territory<7||s.territory>10||!Number.isFinite(s.lastSavedAt))throw Error('진행 오류');
-    const restored=s.buildings.map(({id,type,x,z,rotation,level,hp,maxHp,rank,specialization})=>{
+    const restored=s.buildings.map(({id,type,x,z,rotation,level,hp,maxHp,rank,specialization,targetPriority='keep'})=>{
       if(s.saveVersion===1){rank=1;specialization=null;}
       if(!Number.isInteger(rank)||rank<1||rank>C.fusion.maxRank||(!isFusionTower(type)&&rank!==1))throw Error('합성 등급 오류');
       if(rank===C.fusion.maxRank?!Object.hasOwn(C.fusion.branches[type]||{},specialization):specialization!==null)throw Error('타워 특화 오류');
-      const b={id,type,x,z,rotation,level,hp,maxHp,rank,specialization,cooldown:0,target:-1,targetGeneration:0};
+      if(!Object.hasOwn(C.targeting,targetPriority)||(!isFusionTower(type)&&targetPriority!=='keep'))throw Error('표적 우선순위 오류');
+      const b={id,type,x,z,rotation,level,hp,maxHp,rank,specialization,targetPriority,cooldown:0,target:-1,targetGeneration:0};
       if(s.saveVersion===2&&maxHp!==maxHealth(b))throw Error('건물 최대 체력 오류');return b;
     });
     this.resources={...s.resources};this.buildings=restored;this.nextId=Math.max(...s.buildings.map(b=>b.id))+1;this.wave=s.wave;this.territory=s.territory;this.auto=s.auto!==false;
