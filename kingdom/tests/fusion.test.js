@@ -84,7 +84,9 @@ test('demolition refunds the base construction investment of all fused materials
 test('rapid archer fires sooner while piercing hits at most three aligned targets',()=>{
   const pos=[[10,7],[10,6],[10,5],[10,4],[12,6]],p=battle('archer','pierce',pos),r=battle('archer','rapid',pos);
   assert.equal(p.damage.filter(v=>v>0).length,3);assert.equal(p.damage[4],0);assert.equal(r.damage.filter(v=>v>0).length,1);assert.ok(r.a.cooldown<p.a.cooldown);
-  r.s.tick(r.a.cooldown+.001);assert.ok(r.s.units.hp[r.ids[0]]<10000-r.damage[0]);
+  r.s.events.length=0;p.s.events.length=0;const elapsed=r.a.cooldown+.001;r.s.tick(elapsed);p.s.tick(elapsed);
+  assert.equal(r.s.events.filter(e=>e.type==='shot'&&e.buildingId===r.a.id).length,1);
+  assert.equal(p.s.events.filter(e=>e.type==='shot'&&e.buildingId===p.a.id).length,0);
 });
 
 test('blast cannon reaches a wider group; focused cannon trades splash for single target damage',()=>{

@@ -1,5 +1,6 @@
 import { CONFIG as C } from './config.js';
 import {DamageFeed} from './damage-feedback.js';
+import {RetaliationRoutes} from './retaliation-routes.js';
 import {isFusionTower,rankOf,maxHealth,towerStats,upgradeInvestment} from './tower-growth.js';
 const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
 export class MinHeap {
@@ -12,6 +13,7 @@ export class Kingdom {
   constructor(save=null,{random=Math.random}={}){
     this.random=random;
     this.damageFeed=new DamageFeed();
+    this.occupancyRevision=0;this.retaliationRoutes=new RetaliationRoutes(C.size,C.retaliation);
     this.resources={...C.initialResources};this.buildings=[];this.nextId=1;this.wave=1;this.territory=C.initialTerritory;
     this.state='preparation';this.preparation=C.preparationSeconds;this.running=false;this.time=0;this.spawnTimer=0;this.spawned=0;this.alive=0;this.kills=0;this.waveKills=0;this.result=null;
     this.cooldowns={meteor:0,repair:0};this.events=[];this.occupancy=new Int32Array(C.size*C.size);this.field=new Float32Array(C.size*C.size);this.directions=new Int32Array(C.size*C.size);this.dirty=true;this.version=0;this.savedVersion=0;
@@ -19,6 +21,7 @@ export class Kingdom {
     this.units.siege=new Uint8Array(C.capacity);this.units.attacking=new Uint8Array(C.capacity);this.units.ranged=new Uint8Array(C.capacity);
     for(const k of ['cast','castX','castZ','specialCooldown','scanCooldown'])this.units[k]=new Float32Array(C.capacity);
     this.units.castTarget=new Int32Array(C.capacity);
+    this.units.retaliateTarget=new Int32Array(C.capacity);this.units.retaliateUntil=new Float64Array(C.capacity);this.units.retaliateReadyAt=new Float64Array(C.capacity);
     this.stones=Array.from({length:C.enemyProjectileCapacity},()=>({active:false,age:0,target:0,x:0,z:0,fromX:0,fromZ:0}));this.pendingStones=0;
     this.buildingLookup=new Map();
     this.units.active=new Uint8Array(C.capacity);this.units.boss=new Uint8Array(C.capacity);this.units.generation=new Uint32Array(C.capacity);
@@ -37,13 +40,14 @@ export class Kingdom {
   byId(id){return this.buildings.find(b=>b.id===id);}
   cells(b,fn){const s=C.buildings[b.type].size;for(let z=b.z;z<b.z+s;z++)for(let x=b.x;x<b.x+s;x++)fn(x,z);}
   center(b){const s=C.buildings[b.type].size;return {x:b.x+(s-1)/2,z:b.z+(s-1)/2};}
-  rebuildOccupancy(){this.occupancy.fill(0);this.buildingLookup.clear();for(const b of this.buildings){this.buildingLookup.set(b.id,b);if(b.hp>0)this.cells(b,(x,z)=>this.occupancy[z*C.size+x]=b.id);}this.dirty=true;}
+  rebuildOccupancy(){this.occupancyRevision++;this.occupancy.fill(0);this.buildingLookup.clear();for(const b of this.buildings){this.buildingLookup.set(b.id,b);if(b.hp>0)this.cells(b,(x,z)=>this.occupancy[z*C.size+x]=b.id);}this.dirty=true;}
   affordable(cost){return Object.entries(cost).every(([r,v])=>this.resources[r]>=v);}
   pay(cost){if(!this.affordable(cost))return false;for(const [r,v] of Object.entries(cost))this.resources[r]-=v;return true;}
   validate(type,x,z,ignore=0){
     if(this.state!=='preparation')return '전투가 끝나면 건설할 수 있어요';
     const d=C.buildings[type];if(!d)return '알 수 없는 건물입니다';
     const s=d.size;if(!Number.isInteger(x)||!Number.isInteger(z)||x<0||z<0||x+s>C.size||z+s>C.size)return '지도를 벗어났어요';
+    if(x<C.entranceBorder||z<C.entranceBorder||x+s>C.size-C.entranceBorder||z+s>C.size-C.entranceBorder)return '적 진입로에는 건설·이동할 수 없어요';
     for(let dz=0;dz<s;dz++)for(let dx=0;dx<s;dx++){
       if(Math.abs(x+dx-12)>this.territory||Math.abs(z+dz-12)>this.territory)return '영토를 확장하면 지을 수 있어요';
       const id=this.occupancy[(z+dz)*C.size+x+dx];if(id&&id!==ignore)return '다른 건물이 있는 자리예요';
@@ -125,13 +129,24 @@ export class Kingdom {
     }this.dirty=false;
   }
   startWave(){if(this.state!=='preparation'||this.wave>C.maxWaves)return false;this.state='battle';this.result=null;this.spawned=0;this.spawnTimer=0;this.waveKills=0;this.version++;return true;}
-  spawn(boss=false,siege=false,ranged=false){if(!this.free.length)return false;const i=this.free.pop(),u=this.units;u.active[i]=1;u.boss[i]=boss?1:0;u.siege[i]=!boss&&siege?1:0;u.ranged[i]=!boss&&!siege&&ranged?1:0;u.cast[i]=0;u.castTarget[i]=0;u.castX[i]=0;u.castZ[i]=0;u.specialCooldown[i]=C.bossSlam.initialCooldown;u.scanCooldown[i]=i%12*C.tick;u.attacking[i]=0;u.lastAttack[i]=-1e6;u.facing[i]=0;u.generation[i]++;const spread=6+this.random()*12;
+  spawn(boss=false,siege=false,ranged=false){if(!this.free.length)return false;const i=this.free.pop(),u=this.units;u.active[i]=1;u.boss[i]=boss?1:0;u.siege[i]=!boss&&siege?1:0;u.ranged[i]=!boss&&!siege&&ranged?1:0;u.retaliateTarget[i]=0;u.retaliateUntil[i]=0;u.retaliateReadyAt[i]=0;u.cast[i]=0;u.castTarget[i]=0;u.castX[i]=0;u.castZ[i]=0;u.specialCooldown[i]=C.bossSlam.initialCooldown;u.scanCooldown[i]=i%12*C.tick;u.attacking[i]=0;u.lastAttack[i]=-1e6;u.facing[i]=0;u.generation[i]++;const spread=6+this.random()*12;
     u.x[i]=this.direction==='서쪽'?1:this.direction==='동쪽'?23:spread;u.z[i]=this.direction==='북쪽'?1:spread;
     u.maxHp[i]=C.monster.hp*this.waveConfig.hpScale*(boss?16:u.siege[i]?C.siegeMonster.hpMultiplier:u.ranged[i]?C.rangedMonster.hpMultiplier:1);u.hp[i]=u.maxHp[i];u.lastHit[i]=-1;u.slow[i]=0;u.slowFactor[i]=1;u.attack[i]=0;u.phase[i]=this.random()*6.28;this.alive++;return true;}
   indexUnits(){this.head.fill(-1);const u=this.units,s=this.bucketSide;for(let i=0;i<C.capacity;i++)if(u.active[i]){const x=Math.max(0,Math.min(s-1,(u.x[i]/2)|0)),z=Math.max(0,Math.min(s-1,(u.z[i]/2)|0)),b=z*s+x;this.next[i]=this.head[b];this.head[b]=i;}}
   nearby(x,z,r,fn){const s=this.bucketSide,u=this.units;for(let bz=Math.max(0,Math.floor((z-r)/2));bz<=Math.min(s-1,Math.floor((z+r)/2));bz++)for(let bx=Math.max(0,Math.floor((x-r)/2));bx<=Math.min(s-1,Math.floor((x+r)/2));bx++){let i=this.head[bz*s+bx];while(i!==-1){const next=this.next[i];if(u.active[i]&&(u.x[i]-x)**2+(u.z[i]-z)**2<=r*r)fn(i);i=next;}}}
-  damageUnit(i,damage){const u=this.units;if(!u.active[i])return;if(damage>0){u.lastHit[i]=this.time;this.damageFeed.record(u,i,Math.min(u.hp[i],damage),u.hp[i]-damage,this.time);}u.hp[i]-=damage;if(u.hp[i]<=0){u.active[i]=0;this.free.push(i);this.alive--;this.kills++;this.waveKills++;this.resources.gold+=C.monster.gold*(u.boss[i]?12:u.siege[i]?C.siegeMonster.goldMultiplier:u.ranged[i]?C.rangedMonster.goldMultiplier:1);if(this.events.length<100)this.events.push({type:'death',x:u.x[i],z:u.z[i],boss:!!u.boss[i]});}}
+  damageUnit(i,damage,sourceId=0){const u=this.units;if(!u.active[i])return;if(damage>0){u.lastHit[i]=this.time;this.damageFeed.record(u,i,Math.min(u.hp[i],damage),u.hp[i]-damage,this.time);}u.hp[i]-=damage;if(u.hp[i]>0&&damage>0&&sourceId)this.provoke(i,sourceId);if(u.hp[i]<=0){u.active[i]=0;this.free.push(i);this.alive--;this.kills++;this.waveKills++;this.resources.gold+=C.monster.gold*(u.boss[i]?12:u.siege[i]?C.siegeMonster.goldMultiplier:u.ranged[i]?C.rangedMonster.goldMultiplier:1);if(this.events.length<100)this.events.push({type:'death',x:u.x[i],z:u.z[i],boss:!!u.boss[i]});}}
   damageBuilding(b,damage){if(b.hp<=0||!Number.isFinite(damage)||damage<=0)return;b.lastHit=this.time;b.hp=Math.max(0,b.hp-damage);if(b.hp===0){this.rebuildOccupancy();this.version++;this.events.push({type:'ruin',...this.center(b)});}}
+  provoke(i,sourceId){const u=this.units,b=this.buildingLookup.get(sourceId);if(!u.active[i]||u.boss[i]||u.siege[i]||u.ranged[i]||u.retaliateTarget[i]||this.time<u.retaliateReadyAt[i]||!b||b.hp<=0||!isFusionTower(b.type)||this.buildingDistanceSquared(b,u.x[i],u.z[i])>C.retaliation.radius**2)return;
+    u.retaliateTarget[i]=b.id;u.retaliateUntil[i]=this.time+C.retaliation.duration;
+  }
+  retaliationStep(i,cell,fallback){const u=this.units,id=u.retaliateTarget[i];if(!id)return fallback;const b=this.buildingLookup.get(id);
+    if(b?.hp>0&&this.time<u.retaliateUntil[i]&&this.buildingDistanceSquared(b,u.x[i],u.z[i])<=C.retaliation.radius**2){
+      const route=this.retaliationRoutes.get(b,C.buildings[b.type].size,this.occupancy,this.occupancyRevision);
+      if(!route)return fallback; // Rebuild budget exhausted: retry next tick without using stale occupancy.
+      if(route.directions[cell]>=0)return route.directions[cell];
+    }
+    u.retaliateTarget[i]=0;u.retaliateReadyAt[i]=this.time+C.retaliation.cooldown;return fallback;
+  }
   tick(dt){
     this.time+=dt;if(!this.running||this.state==='result')return;
     for(const k of Object.keys(this.cooldowns))this.cooldowns[k]=Math.max(0,this.cooldowns[k]-dt);
@@ -140,6 +155,7 @@ export class Kingdom {
     this.resources.gold+=.35*dt;this.resources.wood+=.2*dt;this.resources.stone+=.12*dt;
     if(this.state==='preparation'){if(!this.waveConfig.boss&&this.auto){this.preparation-=dt;if(this.preparation<=0)this.startWave();}return;}
     if(this.state!=='battle')return;if(this.dirty)this.updateField();
+    this.retaliationRoutes.beginTick();
     this.tickStones(dt);const w=this.waveConfig;this.spawnTimer-=dt;
     while(this.spawnTimer<=0&&this.spawned<w.count+(w.boss?1:0)){const boss=this.spawned===w.count,siege=!boss&&Math.floor((this.spawned+1)*w.siegeCount/w.count)>Math.floor(this.spawned*w.siegeCount/w.count);const ordinaryIndex=this.spawned-Math.floor(this.spawned*w.siegeCount/w.count),ordinaryCount=w.count-w.siegeCount,ranged=!boss&&!siege&&Math.floor((ordinaryIndex+1)*w.rangedCount/ordinaryCount)>Math.floor(ordinaryIndex*w.rangedCount/ordinaryCount);if(!this.spawn(boss,siege,ranged))break;this.spawned++;this.spawnTimer+=w.spawnInterval;}
     const u=this.units,n=C.size;
@@ -147,7 +163,7 @@ export class Kingdom {
       u.slow[i]=Math.max(0,u.slow[i]-dt);u.attack[i]=Math.max(0,u.attack[i]-dt);u.attacking[i]=0;
       if((u.ranged[i]||u.boss[i])&&this.tickSpecial(i,dt))continue;
       const cx=Math.max(0,Math.min(n-1,Math.round(u.x[i]))),cz=Math.max(0,Math.min(n-1,Math.round(u.z[i]))),cell=cz*n+cx;
-      let next=this.directions[cell];if(next<0)next=cell;const tx=next%n,tz=(next/n)|0;
+      let next=this.retaliationStep(i,cell,this.directions[cell]);if(next<0)next=cell;const tx=next%n,tz=(next/n)|0;
       const blocking=this.byId(this.occupancy[next]||this.occupancy[cell]);
       if(blocking&&blocking.hp>0){const s=C.buildings[blocking.type].size;
         const ax=Math.max(blocking.x-.5,Math.min(blocking.x+s-.5,u.x[i])),az=Math.max(blocking.z-.5,Math.min(blocking.z+s-.5,u.z[i]));
@@ -166,7 +182,7 @@ export class Kingdom {
     for(const b of this.buildings){if(!C.buildings[b.type].range||b.hp<=0)continue;b.cooldown-=dt;if(b.cooldown>0)continue;const d=this.combatStats(b),p=b.type==='barracks'?this.rally:this.center(b),range=d.range;
       const target=this.selectTarget(b,p,range);
       if(target<0){b.cooldown=.12;continue;}b.target=target;b.targetGeneration=u.generation[target];b.cooldown=d.interval;const x=u.x[target],z=u.z[target];
-      const hit=i=>{this.damageUnit(i,d.damage);if(u.active[i]&&d.slow&&(u.slow[i]<=0||d.slow<=u.slowFactor[i]+1e-6)){u.slow[i]=d.slowDuration;u.slowFactor[i]=d.slow;}};
+      const hit=i=>{this.damageUnit(i,d.damage,b.id);if(u.active[i]&&d.slow&&(u.slow[i]<=0||d.slow<=u.slowFactor[i]+1e-6)){u.slow[i]=d.slowDuration;u.slowFactor[i]=d.slow;}};
       if(d.pierce){
         hit(target);let remaining=d.pierce-1;const length=Math.hypot(x-p.x,z-p.z),dx=length?(x-p.x)/length:0,dz=length?(z-p.z)/length:1;
         this.nearby(p.x,p.z,range,i=>{if(i===target||remaining<=0)return;const rx=u.x[i]-p.x,rz=u.z[i]-p.z,along=rx*dx+rz*dz;if(along>=0&&Math.abs(rx*dz-rz*dx)<=d.pierceWidth){hit(i);remaining--;}});

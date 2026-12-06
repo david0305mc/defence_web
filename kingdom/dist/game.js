@@ -71,6 +71,13 @@ makeWorld();
 const gridGeo=new THREE.BufferGeometry(),gridVertices=[];
 for(let i=0;i<=C.size;i++){const v=(i-12.5)*C.cellSize;gridVertices.push(v,.08,-18.125,v,.08,18.125,-18.125,.08,v,18.125,.08,v);}gridGeo.setAttribute('position',new THREE.Float32BufferAttribute(gridVertices,3));const grid=new THREE.LineSegments(gridGeo,new THREE.LineBasicMaterial({color:0xf1efc9,transparent:true,opacity:.15,depthWrite:false}));scene.add(grid);grid.visible=false;
 const territory=new THREE.LineLoop(new THREE.BufferGeometry(),new THREE.LineDashedMaterial({color:0xd8e6ab,dashSize:.35,gapSize:.25,transparent:true,opacity:.8}));scene.add(territory);let lastTerritory=-1;
+const entranceZone=new THREE.Group();scene.add(entranceZone);entranceZone.visible=false;
+const entranceMaterial=new THREE.MeshBasicMaterial({color:0xc54e3e,transparent:true,opacity:.25,depthWrite:false});
+const border=C.entranceBorder,inner=C.size-border*2;
+for(const [x,z,w,h] of [[(C.size-1)/2,(border-1)/2,C.size,border],[(C.size-1)/2,C.size-(border+1)/2,C.size,border],[(border-1)/2,(C.size-1)/2,border,inner],[C.size-(border+1)/2,(C.size-1)/2,border,inner]]){
+  // The island's beveled cap reaches y=.6; keep the guide above that surface.
+  const strip=new THREE.Mesh(new THREE.PlaneGeometry(w*C.cellSize,h*C.cellSize),entranceMaterial);strip.rotation.x=-Math.PI/2;strip.position.set(world(x),.63,world(z));entranceZone.add(strip);
+}
 function updateTerritory(){const r=(sim.territory+.5)*C.cellSize;territory.geometry.dispose();territory.geometry=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-r,.09,-r),new THREE.Vector3(r,.09,-r),new THREE.Vector3(r,.09,r),new THREE.Vector3(-r,.09,r)]);territory.computeLineDistances();lastTerritory=sim.territory;}
 updateTerritory();
 function buildingModel(b){
@@ -148,7 +155,7 @@ function renderUnits(t){const u=sim.units;let count=0,hammerCount=0;for(let i=0;
     temp.position.y=(.91+bob)*scale;temp.updateMatrix();unitHead.setMatrixAt(count,temp.matrix);temp.position.y=(1.14+bob)*scale;temp.updateMatrix();unitHat.setMatrixAt(count,temp.matrix);
     temp.position.set(px+(cos*.3+sin*strike*.35)*scale,(.73+bob-strike*.12)*scale,pz+(-sin*.3+cos*strike*.35)*scale);temp.rotation.set(-strike*1.1,facing,-.2);temp.updateMatrix();unitWeapon.setMatrixAt(count,temp.matrix);
     if(u.siege[i]||u.ranged[i]){if(u.ranged[i])temp.scale.set(.55*scale,.7*scale,1.8*scale);temp.translateY(.36*scale);temp.updateMatrix();siegeHammer.setMatrixAt(hammerCount++,temp.matrix);}
-    color.setHex(hit>0?0xffe6ae:u.boss[i]?0x9a5c45:u.slow[i]>0?0x81c7c5:u.siege[i]?0x994c32:u.ranged[i]?0x466796:0x6f7d42);unitBody.setColorAt(count,color);color.setHex(u.siege[i]?0x48565c:u.ranged[i]?0x39577f:0x7d5e4c);unitHat.setColorAt(count,color);count++;
+    color.setHex(hit>0?0xffe6ae:u.boss[i]?0x9a5c45:u.slow[i]>0?0x81c7c5:u.siege[i]?0x994c32:u.ranged[i]?0x466796:u.retaliateTarget[i]?0xc07a39:0x6f7d42);unitBody.setColorAt(count,color);color.setHex(u.siege[i]?0x48565c:u.ranged[i]?0x39577f:0x7d5e4c);unitHat.setColorAt(count,color);count++;
   }for(const m of [unitBody,unitHead,unitHat,unitWeapon]){m.count=count;m.instanceMatrix.needsUpdate=true;}if(unitBody.instanceColor)unitBody.instanceColor.needsUpdate=true;
   siegeHammer.count=hammerCount;siegeHammer.instanceMatrix.needsUpdate=true;if(unitHat.instanceColor)unitHat.instanceColor.needsUpdate=true;
   const activeBarracks=sim.buildings.filter(b=>b.type==='barracks'&&b.hp>0).length;for(let i=0;i<soldierViews.length;i++){const g=soldierViews[i];g.visible=i<activeBarracks*3;const a=i*2.4;g.position.set(world(sim.rally.x)+Math.cos(a)*.6,0,world(sim.rally.z)+Math.sin(a)*.6);g.rotation.y=sim.state==='battle'?Math.sin(sim.time*2+i)*.4:0;}
@@ -209,9 +216,11 @@ async function syncAudio(){
 }
 function sfx(type){if(!soundEnabled||document.hidden||pageHidden||audioCtx?.state!=='running')return;try{if(type==='cannon'){cannonAudio??=new CannonAudio(audioCtx);cannonAudio.play();return;}const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.connect(g);g.connect(audioCtx.destination);const t=audioCtx.currentTime;o.type=type==='meteor'?'sawtooth':'sine';o.frequency.setValueAtTime(type==='build'?440:type==='repair'?660:type==='win'?523:120,t);o.frequency.exponentialRampToValueAtTime(type==='meteor'?40:type==='win'?1046:240,t+.16);g.gain.setValueAtTime(.035,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.onended=()=>{o.disconnect();g.disconnect();};o.start();o.stop(t+.3);}catch{}}
 function setMode(next){closeCompactPanels();$('game').classList.remove('selection-open');mode=next;rotation=0;selectedId=0;lastSelectedSignature='';$('selected').hidden=true;grid.visible=!!next;ghost.visible=false;rangeRing.visible=false;marker.visible=false;$('mode-banner').hidden=!next;
+  entranceZone.visible=next?.type==='build'||next?.type==='move';
   fusionRings.count=0;if(next?.type==='fusion')highlightFusion(next.id);
   if(next){$('mode-text').textContent=next.type==='fusion'?'남길 위치 선택 완료 · 금빛 원의 재료 타워를 탭하세요':next.type==='build'?`${C.buildings[next.building].name} · 지을 곳을 탭하세요`:next.type==='move'?'이동할 빈 땅을 탭하세요':next.type==='meteor'?'메테오를 떨어뜨릴 곳을 탭하세요':'보병 집결지를 탭하세요';$('rotate').hidden=!['build','move'].includes(next.type);}
   for(const el of document.querySelectorAll('.build-item'))el.classList.toggle('active',next?.type==='build'&&next.building===el.dataset.type);
+  if(entranceZone.visible)$('mode-text').textContent+=' · 붉은 진입로는 건설 불가';
 }
 function selectBuilding(b){setMode(null);selectedId=b?.id||0;lastSelectedSignature='';updateSelected();}
 function openFusion(id,materialId){

@@ -2,6 +2,9 @@
 export const CONFIG = {
   size:25, cellSize:1.45, capacity:2048, tick:1/30, preparationSeconds:60,
   initialResources:{gold:520,wood:420,stone:240}, initialTerritory:7,
+  // Experimental entrance protection and ordinary-enemy retaliation balance.
+  entranceBorder:3,
+  retaliation:{radius:7.5,duration:8,cooldown:3,maxSteps:12,cacheSize:32,buildsPerTick:2},
   offlineCap:7200, economyInterval:1, maxWaves:10,
   // Fusion is experimental balance; resource upgrade levels remain independent.
   fusion:{maxRank:3,damageMultiplier:1.7,hpMultiplier:1.5,rangePerRank:.3,
