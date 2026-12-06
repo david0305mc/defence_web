@@ -28,8 +28,8 @@ test('siege moves slowly, has extra health and remains affected by frost',()=>{
   const normal=sample(false,false),siege=sample(true,false),slow=sample(true,true);
   assert.ok(Math.abs(siege.distance/normal.distance-C.specialMonsterBase.speed*.6/C.monster.speed)<.001);assert.ok(Math.abs(slow.distance/siege.distance-.18)<.001);assert.equal(siege.hp,C.specialMonsterBase.hp*3);
 });
-test('all ten waves replace exactly the announced count; bosses are separate',()=>{
-  for(let wave=1;wave<=10;wave++){
+test('all twenty waves replace exactly the announced count; bosses are separate',()=>{
+  for(let wave=1;wave<=C.maxWaves;wave++){
     const s=new Kingdom(null,{random:()=>.5});s.wave=wave;s.running=true;s.startWave();let siege=0,boss=0,ordinary=0;
     const original=s.spawn.bind(s);s.spawn=(b,g)=>{if(b)boss++;else if(g)siege++;else ordinary++;return original(b,g);};
     // Capture actual schedule without letting units move, attack or die.

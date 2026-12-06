@@ -63,8 +63,8 @@ test('optional v2 priority migrates, roundtrips, and survives fusion and movemen
   s.setTargetPriority(a.id,'ranged');s.setTargetPriority(b.id,'strongest');s.fuse(a.id,b.id);assert.equal(a.targetPriority,'ranged');s.move(a.id,9,9,0);assert.equal(new Kingdom(s.serialize()).byId(a.id).targetPriority,'ranged');
   const invalid=s.serialize();invalid.buildings.find(b=>b.id===a.id).targetPriority='__proto__';assert.throws(()=>new Kingdom(invalid));
 });
-test('ten waves contain exact siege and ranged quotas with no overlapping roles',()=>{
-  for(let wave=1;wave<=10;wave++){const s=new Kingdom();s.wave=wave;s.running=true;s.startWave();const count={boss:0,siege:0,ranged:0,normal:0},spawn=s.spawn.bind(s);s.spawn=(b,g,r)=>{assert.ok(!(g&&r));assert.ok(!(b&&(g||r)));count[b?'boss':g?'siege':r?'ranged':'normal']++;return spawn(b,g,r);};
+test('twenty waves contain exact siege and ranged quotas with no overlapping roles',()=>{
+  for(let wave=1;wave<=C.maxWaves;wave++){const s=new Kingdom();s.wave=wave;s.running=true;s.startWave();const count={boss:0,siege:0,ranged:0,normal:0},spawn=s.spawn.bind(s);s.spawn=(b,g,r)=>{assert.ok(!(g&&r));assert.ok(!(b&&(g||r)));count[b?'boss':g?'siege':r?'ranged':'normal']++;return spawn(b,g,r);};
     for(let n=0;n<4000&&s.spawned<s.waveConfig.count+Number(s.waveConfig.boss);n++){s.tick(C.tick);s.units.active.fill(0);s.alive=0;s.free=Array.from({length:C.capacity},(_,i)=>C.capacity-1-i);s.events.length=0;}
     assert.equal(count.ranged,s.waveConfig.rangedCount);assert.equal(count.siege,s.waveConfig.siegeCount);assert.equal(count.boss,Number(s.waveConfig.boss));assert.equal(count.ranged+count.siege+count.normal,s.waveConfig.count);
   }

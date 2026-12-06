@@ -10,7 +10,7 @@ test('all wave groups have 3–4 members, nearby lanes, ordinary leaders and exa
     assert.equal(plan.filter(p=>p.siege).length,w.siegeCount);assert.equal(plan.filter(p=>p.ranged).length,w.rangedCount);assert.equal(plan.filter(p=>p.boss).length,Number(w.boss));
     for(const p of plan){assert.ok(Number.isFinite(p.lane)&&p.lane>=6&&p.lane<=18);assert.ok(!(p.siege&&p.ranged));if(p.boss)continue;
       assert.ok(p.size===3||p.size===4);if(p.member===0)assert.ok(!p.siege&&!p.ranged);
-      assert.equal(p.delay,p.member===p.size-1?w.groupGap:C.spawnGroup.memberInterval);
+      const next=plan[plan.indexOf(p)+1];assert.equal(p.delay,p.member===p.size-1?w.groupGap:w.staggerRanged&&next?.ranged?C.spawnGroup.rangedDelay:C.spawnGroup.memberInterval);
       const group=plan.filter(v=>v.group===p.group);assert.equal(group.length,p.size);assert.ok(Math.max(...group.map(v=>v.lane))-Math.min(...group.map(v=>v.lane))<=1.651);
       if(p.siege)assert.equal(p.member,1);
     }
