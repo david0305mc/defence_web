@@ -4,6 +4,7 @@ import {RetaliationRoutes} from './retaliation-routes.js';
 import {planWave} from './wave-spawns.js';
 import {Infantry} from './infantry.js';
 import {Hero,validateHeroSave,witherFactor} from './hero.js';
+import {repairCost} from './recovery.js';
 import {towerLimit,demolitionRefund,trimTowerExcess} from './tower-limits.js';
 import {isFusionTower,rankOf,maxHealth,towerStats,upgradeInvestment} from './tower-growth.js';
 const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -128,7 +129,22 @@ export class Kingdom {
     if(!b)return false;const size=C.buildings[b.type].size;u.attacking[i]=1;u.facing[i]=Math.atan2(b.x+(size-1)/2-u.x[i],b.z+(size-1)/2-u.z[i]);
     if(u.attack[i]<=0){u.cast[i]=C.rangedMonster.windup;u.castX[i]=b.x+(size-1)/2;u.castZ[i]=b.z+(size-1)/2;}return true;
   }
-  repair(id){const b=this.byId(id);if(!b)return {error:'건물이 없어요'};if(b.hp>=b.maxHp)return {error:'이미 완전한 상태예요'};if(b.hp<=0&&this.hero?.hp>0&&this.hero.enabled&&Math.round(this.hero.x)>=b.x&&Math.round(this.hero.x)<b.x+C.buildings[b.type].size&&Math.round(this.hero.z)>=b.z&&Math.round(this.hero.z)<b.z+C.buildings[b.type].size)return {error:'영웅이 지나가는 중이에요. 이동 후 복구해 주세요'};if(b.hp<=0&&this.infantry?.soldiers.some(a=>a.hp>0&&a.barracksId&&Math.round(a.x)>=b.x&&Math.round(a.x)<b.x+C.buildings[b.type].size&&Math.round(a.z)>=b.z&&Math.round(a.z)<b.z+C.buildings[b.type].size))return {error:'보병이 지나가는 중이에요. 집결지를 옮기거나 잠시 뒤 복구해 주세요'};const cost={gold:Math.ceil((1-b.hp/b.maxHp)*25)};if(!this.pay(cost))return {error:'수리에 필요한 골드가 부족해요'};b.hp=b.maxHp;this.rebuildOccupancy();this.version++;return {};}
+  repairCost(b){return repairCost(b);}
+  repairError(b){
+    if(!b)return '건물이 없어요';if(b.hp>=b.maxHp)return '이미 완전한 상태예요';
+    if(!['preparation','battle'].includes(this.state))return '결과를 확인한 뒤 정비하세요';
+    if(b.hp>0)return null;if(this.state!=='preparation')return '파괴된 건물은 준비 단계에 복구할 수 있어요';
+    const inside=(x,z)=>Math.round(x)>=b.x&&Math.round(x)<b.x+C.buildings[b.type].size&&Math.round(z)>=b.z&&Math.round(z)<b.z+C.buildings[b.type].size;
+    if(this.hero?.enabled&&this.hero.hp>0&&inside(this.hero.x,this.hero.z))return '영웅이 지나가는 중이에요. 이동 후 복구해 주세요';
+    if(this.infantry?.soldiers.some(a=>a.hp>0&&a.barracksId&&inside(a.x,a.z)))return '보병이 지나가는 중이에요. 집결지를 옮기거나 잠시 뒤 복구해 주세요';
+    for(let i=0;i<C.capacity;i++)if(this.units.active[i]&&inside(this.units.x[i],this.units.z[i]))return '적이 있는 자리에는 복구할 수 없어요';return null;
+  }
+  repair(id){const b=this.byId(id),error=this.repairError(b);if(error)return {error};const cost=repairCost(b);if(!this.pay(cost))return {error:'정비에 필요한 자원이 부족해요'};b.hp=b.maxHp;this.rebuildOccupancy();this.version++;return {};}
+  recoveryPlan(){const buildings=this.buildings.filter(b=>b.hp<=0&&b.type!=='keep'),cost={};let error=this.state!=='preparation'?'전체 복구는 준비 단계에 가능해요':buildings.length?null:'복구할 폐허가 없어요';
+    for(const b of buildings){for(const [r,v]of Object.entries(repairCost(b)))cost[r]=(cost[r]||0)+v;if(!error)error=this.repairError(b);}
+    if(!error&&!this.affordable(cost))error='전체 복구에 필요한 자원이 부족해요';return {buildings,cost,error};
+  }
+  recoverAll(){const plan=this.recoveryPlan();if(plan.error)return {error:plan.error};if(!this.pay(plan.cost))return {error:'전체 복구에 필요한 자원이 부족해요'};for(const b of plan.buildings)b.hp=b.maxHp;this.rebuildOccupancy();this.version++;return {count:plan.buildings.length};}
   demolish(id){const b=this.byId(id);if(this.state!=='preparation'||!b||b.type==='keep')return {error:'이 건물은 지금 철거할 수 없어요'};const refund=demolitionRefund(b);if(Object.entries(refund).some(([r,v])=>this.resources[r]+v>Number.MAX_SAFE_INTEGER))return {error:'자원 한도를 초과해 철거할 수 없어요'};for(const [r,v]of Object.entries(refund))this.resources[r]+=v;this.buildings=this.buildings.filter(v=>v.id!==id);this.rebuildOccupancy();this.version++;return {};}
   expand(){if(this.state!=='preparation')return {error:'준비 중에 확장할 수 있어요'};if(this.territory>=10)return {error:'현재 버전의 최대 영토입니다'};if(!this.pay(C.expansion))return {error:'확장 비용: 골드 250 · 목재 180 · 석재 100'};this.territory=Math.min(10,this.territory+2);this.version++;return {};}
   get keep(){return this.buildings.find(b=>b.type==='keep');}

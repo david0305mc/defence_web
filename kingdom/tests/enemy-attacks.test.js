@@ -51,5 +51,5 @@ test('siege breaks a sealed wall then advances without entering a live footprint
 });
 test('destroyed structures stop taking damage; repairs clear critical health condition',()=>{
   const {s,b}=arena();s.damageBuilding(b,1e6);const count=s.events.filter(e=>e.type==='ruin').length;s.tick(C.tick);s.damageBuilding(b,15);assert.equal(s.events.filter(e=>e.type==='ruin').length,count);assert.equal(b.hp,0);
-  assert.ok(!s.repair(b.id).error);assert.equal(b.hp,b.maxHp);assert.equal(s.occupancy[b.z*C.size+b.x],b.id);
+  assert.match(s.repair(b.id).error,/준비/);s.finish(false);s.continue();assert.ok(!s.repair(b.id).error);assert.equal(b.hp,b.maxHp);assert.equal(s.occupancy[b.z*C.size+b.x],b.id);
 });

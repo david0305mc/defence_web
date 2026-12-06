@@ -48,7 +48,7 @@ test('individual windup divides barracks damage, one enemy per soldier, ordinary
 test('soldiers take hits while marching, die, and replenish one per 18 seconds at the barracks',()=>{
   const {s,b,f}=troops();battle(s);const a=f.soldiers[0],i=enemy(s,a.x+.5,a.z);s.setRally(8,5);const hp=a.hp;f.receiveAttacks();assert.equal(a.hp,hp-C.monster.damage);assert.ok(Math.abs(s.units.lastAttack[i]-s.time)<1e-5);
   s.units.active.fill(0);s.alive=0;for(const a of f.soldiers)if(a.barracksId===b.id)f.hurt(a,10000);assert.equal(f.status().alive,0);advance(s,17.9);assert.equal(f.status().alive,0);advance(s,.2);assert.equal(f.status().alive,1);const born=f.soldiers.find(a=>a.hp>0);assert.ok(Math.hypot(born.x-b.x,born.z-b.z)<3);advance(s,18);assert.equal(f.status().alive,2);
-  b.hp=0;s.rebuildOccupancy();advance(s,30);assert.equal(f.status().alive,2);s.repair(b.id);advance(s,18);assert.equal(f.status().alive,3);
+  b.hp=0;s.rebuildOccupancy();advance(s,30);assert.equal(f.status().alive,2);assert.match(s.repair(b.id).error,/준비/);s.finish(false);s.continue();assert.deepEqual(s.repair(b.id),{});advance(s,18);assert.equal(f.status().alive,3);
 });
 test('stale enemy handles cannot deliver a pending hit to a reused slot; special enemies are not blocked',()=>{
   const {s,f}=troops();battle(s);const a=f.soldiers[0],i=enemy(s,a.x+.5,a.z);f.tick(C.tick);const old=a.targetGeneration;s.damageUnit(i,100000);assert.equal(enemy(s,20,20),i);assert.notEqual(s.units.generation[i],old);const hp=s.units.hp[i];for(let j=0;j<10;j++)f.tick(C.tick);assert.equal(s.units.hp[i],hp);assert.equal(a.target,-1);

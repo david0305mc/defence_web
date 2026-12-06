@@ -5,6 +5,7 @@ export const CONFIG = {
   // Experimental entrance protection and ordinary-enemy retaliation balance.
   entranceBorder:3,
   towerLimits:{1:{archer:3,cannon:2,frost:2},2:{archer:4,cannon:3,frost:3}},
+  recovery:{investmentRatio:.25,liveRepairGold:25,groundHeight:.6},
   infantry:{capacity:18,perBarracks:3,hp:100,hpPerLevel:.3,speed:2.2,reach:1.05,acquire:2.4,windup:.22,reinforceSeconds:18},
   // Original guardian; Nasus-inspired mechanics adapted to this prototype.
   hero:{name:'카룬',title:'황혼의 파수꾼',hp:650,damage:32,interval:1.1,windup:.28,speed:2.7,reach:1.25,leash:3.8,blockCount:3,reviveSeconds:22,lifesteal:.12,maxStacks:100000,
