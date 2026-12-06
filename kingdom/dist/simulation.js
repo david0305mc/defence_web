@@ -1,5 +1,6 @@
 import { CONFIG as C } from './config.js';
 import {DamageFeed} from './damage-feedback.js';
+import {isFusionTower,rankOf,maxHealth,towerStats,upgradeInvestment} from './tower-growth.js';
 const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
 export class MinHeap {
   constructor(){this.nodes=[];}
@@ -14,7 +15,7 @@ export class Kingdom {
     this.resources={...C.initialResources};this.buildings=[];this.nextId=1;this.wave=1;this.territory=C.initialTerritory;
     this.state='preparation';this.preparation=C.preparationSeconds;this.running=false;this.time=0;this.spawnTimer=0;this.spawned=0;this.alive=0;this.kills=0;this.waveKills=0;this.result=null;
     this.cooldowns={meteor:0,repair:0};this.events=[];this.occupancy=new Int32Array(C.size*C.size);this.field=new Float32Array(C.size*C.size);this.directions=new Int32Array(C.size*C.size);this.dirty=true;this.version=0;this.savedVersion=0;
-    this.units={};for(const k of ['x','z','hp','maxHp','slow','attack','phase','lastHit'])this.units[k]=new Float32Array(C.capacity);
+    this.units={};for(const k of ['x','z','hp','maxHp','slow','slowFactor','attack','phase','lastHit'])this.units[k]=new Float32Array(C.capacity);
     this.units.active=new Uint8Array(C.capacity);this.units.boss=new Uint8Array(C.capacity);this.units.generation=new Uint32Array(C.capacity);
     this.free=Array.from({length:C.capacity},(_,i)=>C.capacity-1-i);
     this.bucketSide=Math.ceil(C.size/2);this.head=new Int32Array(this.bucketSide**2);this.next=new Int32Array(C.capacity);
@@ -27,7 +28,7 @@ export class Kingdom {
     for(const z of [7,8,9,10,11]){this.add('wall',6,z);this.add('wall',18,z);}
     this.version++;
   }
-  add(type,x,z,rotation=0){const d=C.buildings[type];const b={id:this.nextId++,type,x,z,rotation,level:1,hp:d.hp,maxHp:d.hp,cooldown:this.random()*.6,target:-1,targetGeneration:0};this.buildings.push(b);this.dirty=true;return b;}
+  add(type,x,z,rotation=0){const d=C.buildings[type];const b={id:this.nextId++,type,x,z,rotation,level:1,rank:1,specialization:null,hp:d.hp,maxHp:d.hp,cooldown:this.random()*.6,target:-1,targetGeneration:0};this.buildings.push(b);this.dirty=true;return b;}
   byId(id){return this.buildings.find(b=>b.id===id);}
   cells(b,fn){const s=C.buildings[b.type].size;for(let z=b.z;z<b.z+s;z++)for(let x=b.x;x<b.x+s;x++)fn(x,z);}
   center(b){const s=C.buildings[b.type].size;return {x:b.x+(s-1)/2,z:b.z+(s-1)/2};}
@@ -50,9 +51,36 @@ export class Kingdom {
   move(id,x,z,rotation){const b=this.byId(id);if(!b||b.type==='keep'||b.hp<=0)return {error:'이 건물은 이동할 수 없어요'};const error=this.validate(b.type,x,z,id);if(error)return {error};Object.assign(b,{x,z,rotation});this.rebuildOccupancy();this.version++;return {building:b};}
   upgradeCost(b){return Object.fromEntries(Object.entries(b.type==='keep'?{gold:300,wood:200,stone:150}:C.buildings[b.type].cost).map(([k,v])=>[k,Math.ceil(v*(.8+b.level*.45))]));}
   upgrade(id){const b=this.byId(id);if(this.state!=='preparation')return {error:'준비 중에만 강화할 수 있어요'};if(!b||b.hp<=0)return {error:'먼저 건물을 복구해 주세요'};if(b.type==='keep'&&(b.level>=2||this.wave<6))return {error:b.level>=2?'본부 최대 레벨입니다':'5번째 보스를 물리치면 해금돼요'};
-    if(b.level>=5)return {error:'최대 레벨입니다'};if(!this.pay(this.upgradeCost(b)))return {error:'자원이 부족해요'};b.level++;b.maxHp=Math.round(C.buildings[b.type].hp*(1+(b.level-1)*.4));b.hp=b.maxHp;this.version++;return {};}
+    if(b.level>=5)return {error:'최대 레벨입니다'};if(!this.pay(this.upgradeCost(b)))return {error:'자원이 부족해요'};b.level++;b.maxHp=maxHealth(b);b.hp=b.maxHp;this.version++;return {};}
+  fusionCandidates(id){const b=this.byId(id);if(!b||!isFusionTower(b.type)||b.hp<=0||rankOf(b)>=C.fusion.maxRank||this.state!=='preparation')return [];return this.buildings.filter(v=>v.id!==id&&v.type===b.type&&v.hp>0&&rankOf(v)===rankOf(b));}
+  fusionPreview(id,materialId,specialization=null){
+    if(this.state!=='preparation')return {error:'준비 중에만 합성할 수 있어요'};
+    const b=this.byId(id),m=this.byId(materialId);
+    if(!b||!m||b.id===m.id||!isFusionTower(b.type)||b.type!==m.type)return {error:'같은 종류의 다른 타워를 선택해 주세요'};
+    if(b.hp<=0||m.hp<=0)return {error:'두 타워를 먼저 복구해 주세요'};
+    if(rankOf(b)!==rankOf(m))return {error:'같은 등급의 타워끼리 합성할 수 있어요'};
+    if(rankOf(b)>=C.fusion.maxRank)return {error:'최대 합성 등급입니다'};
+    const rank=rankOf(b)+1,branches=C.fusion.branches[b.type];
+    if(rank===C.fusion.maxRank&&!Object.hasOwn(branches,specialization))return {error:'마지막 등급의 특화를 선택해 주세요'};
+    if(rank<C.fusion.maxRank&&specialization!==null)return {error:'특화는 3등급 합성 때 선택해요'};
+    const result={...b,level:Math.max(b.level,m.level),rank,specialization};result.maxHp=maxHealth(result);
+    // Preserve damage proportion; fusion must not provide a free full repair.
+    result.hp=Math.max(1,Math.round(result.maxHp*(b.hp+m.hp)/(b.maxHp+m.maxHp)));
+    const refund=upgradeInvestment(b.type,Math.min(b.level,m.level));
+    if(Object.entries(refund).some(([r,v])=>!Number.isFinite(this.resources[r]+v)||this.resources[r]+v>Number.MAX_SAFE_INTEGER))return {error:'자원 한도를 초과해 합성할 수 없어요'};
+    return {result,refund,stats:towerStats(result)};
+  }
+  fuse(id,materialId,specialization=null){
+    const preview=this.fusionPreview(id,materialId,specialization);if(preview.error)return preview;
+    const b=this.byId(id),{result,refund}=preview;
+    Object.assign(b,{level:result.level,rank:result.rank,specialization:result.specialization,hp:result.hp,maxHp:result.maxHp,cooldown:0,target:-1,targetGeneration:0});
+    for(const [r,v] of Object.entries(refund))this.resources[r]+=v;
+    this.buildings=this.buildings.filter(v=>v.id!==materialId);this.rebuildOccupancy();this.version++;
+    return {building:b,refund};
+  }
+  combatStats(b){if(!b.combat||b.combatLevel!==b.level||b.combatRank!==rankOf(b)||b.combatBranch!==b.specialization){b.combatLevel=b.level;b.combatRank=rankOf(b);b.combatBranch=b.specialization;b.combat=towerStats(b);}return b.combat;}
   repair(id){const b=this.byId(id);if(!b)return {error:'건물이 없어요'};if(b.hp>=b.maxHp)return {error:'이미 완전한 상태예요'};const cost={gold:Math.ceil((1-b.hp/b.maxHp)*25)};if(!this.pay(cost))return {error:'수리에 필요한 골드가 부족해요'};b.hp=b.maxHp;this.rebuildOccupancy();this.version++;return {};}
-  demolish(id){const b=this.byId(id);if(this.state!=='preparation'||!b||b.type==='keep')return {error:'이 건물은 지금 철거할 수 없어요'};for(const [r,v]of Object.entries(C.buildings[b.type].cost))this.resources[r]+=Math.floor(v*.5);this.buildings=this.buildings.filter(v=>v.id!==id);this.rebuildOccupancy();this.version++;return {};}
+  demolish(id){const b=this.byId(id);if(this.state!=='preparation'||!b||b.type==='keep')return {error:'이 건물은 지금 철거할 수 없어요'};for(const [r,v]of Object.entries(C.buildings[b.type].cost))this.resources[r]+=Math.floor(v*.5*2**(rankOf(b)-1));this.buildings=this.buildings.filter(v=>v.id!==id);this.rebuildOccupancy();this.version++;return {};}
   expand(){if(this.state!=='preparation')return {error:'준비 중에 확장할 수 있어요'};if(this.territory>=10)return {error:'현재 버전의 최대 영토입니다'};if(!this.pay(C.expansion))return {error:'확장 비용: 골드 250 · 목재 180 · 석재 100'};this.territory=Math.min(10,this.territory+2);this.version++;return {};}
   get keep(){return this.buildings.find(b=>b.type==='keep');}
   get waveConfig(){return C.waves[Math.min(this.wave-1,9)];}
@@ -68,7 +96,7 @@ export class Kingdom {
   startWave(){if(this.state!=='preparation'||this.wave>C.maxWaves)return false;this.state='battle';this.result=null;this.spawned=0;this.spawnTimer=0;this.waveKills=0;this.version++;return true;}
   spawn(boss=false){if(!this.free.length)return false;const i=this.free.pop(),u=this.units;u.active[i]=1;u.boss[i]=boss?1:0;u.generation[i]++;const spread=6+this.random()*12;
     u.x[i]=this.direction==='서쪽'?1:this.direction==='동쪽'?23:spread;u.z[i]=this.direction==='북쪽'?1:spread;
-    u.maxHp[i]=C.monster.hp*this.waveConfig.hpScale*(boss?16:1);u.hp[i]=u.maxHp[i];u.lastHit[i]=-1;u.slow[i]=0;u.attack[i]=0;u.phase[i]=this.random()*6.28;this.alive++;return true;}
+    u.maxHp[i]=C.monster.hp*this.waveConfig.hpScale*(boss?16:1);u.hp[i]=u.maxHp[i];u.lastHit[i]=-1;u.slow[i]=0;u.slowFactor[i]=1;u.attack[i]=0;u.phase[i]=this.random()*6.28;this.alive++;return true;}
   indexUnits(){this.head.fill(-1);const u=this.units,s=this.bucketSide;for(let i=0;i<C.capacity;i++)if(u.active[i]){const x=Math.max(0,Math.min(s-1,(u.x[i]/2)|0)),z=Math.max(0,Math.min(s-1,(u.z[i]/2)|0)),b=z*s+x;this.next[i]=this.head[b];this.head[b]=i;}}
   nearby(x,z,r,fn){const s=this.bucketSide,u=this.units;for(let bz=Math.max(0,Math.floor((z-r)/2));bz<=Math.min(s-1,Math.floor((z+r)/2));bz++)for(let bx=Math.max(0,Math.floor((x-r)/2));bx<=Math.min(s-1,Math.floor((x+r)/2));bx++){let i=this.head[bz*s+bx];while(i!==-1){const next=this.next[i];if(u.active[i]&&(u.x[i]-x)**2+(u.z[i]-z)**2<=r*r)fn(i);i=next;}}}
   damageUnit(i,damage){const u=this.units;if(!u.active[i])return;if(damage>0){u.lastHit[i]=this.time;this.damageFeed.record(u,i,Math.min(u.hp[i],damage),u.hp[i]-damage,this.time);}u.hp[i]-=damage;if(u.hp[i]<=0){u.active[i]=0;this.free.push(i);this.alive--;this.kills++;this.waveKills++;this.resources.gold+=C.monster.gold*(u.boss[i]?12:1);if(this.events.length<100)this.events.push({type:'death',x:u.x[i],z:u.z[i],boss:!!u.boss[i]});}}
@@ -95,19 +123,23 @@ export class Kingdom {
         if(dist<.66){if(u.attack[i]<=0){this.damageBuilding(blocking,C.monster.damage*(u.boss[i]?7:1));u.attack[i]=C.monster.attackInterval;}continue;}
       }
       let dx=tx-u.x[i],dz=tz-u.z[i],length=Math.hypot(dx,dz);if(length<.01)continue;
-      let speed=C.monster.speed*(u.boss[i]?.68:1)*(u.slow[i]>0?C.buildings.frost.slow:1),step=Math.min(length,speed*dt);
+      let speed=C.monster.speed*(u.boss[i]?.68:1)*(u.slow[i]>0?u.slowFactor[i]:1),step=Math.min(length,speed*dt);
       // Occupancy is checked even when the shared field is stale after a destruction.
       const px=u.x[i]+dx/length*step,pz=u.z[i]+dz/length*step;
       const idx=Math.round(pz)*n+Math.round(px),occ=this.byId(this.occupancy[idx]);
       if(!occ||occ.hp<=0){u.x[i]=px;u.z[i]=pz;}
     }
     this.indexUnits();
-    for(const b of this.buildings){const d=C.buildings[b.type];if(!d.range||b.hp<=0)continue;b.cooldown-=dt;if(b.cooldown>0)continue;const p=b.type==='barracks'?this.rally:this.center(b),range=d.range;
+    for(const b of this.buildings){if(!C.buildings[b.type].range||b.hp<=0)continue;b.cooldown-=dt;if(b.cooldown>0)continue;const d=this.combatStats(b),p=b.type==='barracks'?this.rally:this.center(b),range=d.range;
       let target=b.target;
       if(target<0||!u.active[target]||u.generation[target]!==b.targetGeneration||(u.x[target]-p.x)**2+(u.z[target]-p.z)**2>range**2){target=-1;let closest=Infinity;this.nearby(p.x,p.z,range,i=>{const dist=(u.x[i]-12)**2+(u.z[i]-12)**2;if(dist<closest){closest=dist;target=i;}});}
       if(target<0){b.cooldown=.12;continue;}b.target=target;b.targetGeneration=u.generation[target];b.cooldown=d.interval;const x=u.x[target],z=u.z[target];
-      const damage=d.damage*(1+(b.level-1)*.45);if(d.splash)this.nearby(x,z,d.splash,i=>{this.damageUnit(i,damage);if(u.active[i]&&d.slow)u.slow[i]=d.slowDuration;});else this.damageUnit(target,damage);
-      if(this.events.length<140)this.events.push({type:'shot',kind:b.type,buildingId:b.id,from:p,x,z});
+      const hit=i=>{this.damageUnit(i,d.damage);if(u.active[i]&&d.slow&&(u.slow[i]<=0||d.slow<=u.slowFactor[i]+1e-6)){u.slow[i]=d.slowDuration;u.slowFactor[i]=d.slow;}};
+      if(d.pierce){
+        hit(target);let remaining=d.pierce-1;const length=Math.hypot(x-p.x,z-p.z),dx=length?(x-p.x)/length:0,dz=length?(z-p.z)/length:1;
+        this.nearby(p.x,p.z,range,i=>{if(i===target||remaining<=0)return;const rx=u.x[i]-p.x,rz=u.z[i]-p.z,along=rx*dx+rz*dz;if(along>=0&&Math.abs(rx*dz-rz*dx)<=d.pierceWidth){hit(i);remaining--;}});
+      }else if(d.splash)this.nearby(x,z,d.splash,hit);else hit(target);
+      if(this.events.length<140)this.events.push({type:'shot',kind:b.type,buildingId:b.id,from:p,x,z,rank:rankOf(b),specialization:b.specialization,splash:d.splash});
     }
     if(this.keep.hp<=0)this.finish(false);else if(this.spawned>=w.count+(w.boss?1:0)&&this.alive===0)this.finish(true);
   }
@@ -120,14 +152,21 @@ export class Kingdom {
     if(type==='meteor'){if(!Number.isFinite(x)||!Number.isFinite(z)||x<0||z<0||x>=C.size||z>=C.size)return {error:'지도 안을 선택해 주세요'};this.indexUnits();this.nearby(x,z,C.skills.meteor.radius,i=>this.damageUnit(i,C.skills.meteor.damage));this.events.push({type:'meteor',x,z});}
     else {for(const b of this.buildings)if(b.hp>0)b.hp=Math.min(b.maxHp,b.hp+b.maxHp*C.skills.repair.heal);this.events.push({type:'repair',x:12,z:12});}
     this.cooldowns[type]=C.skills[type].cooldown;this.version++;return {};}
-  serialize(){return {saveVersion:1,lastSavedAt:Date.now(),resources:this.resources,buildings:this.buildings.map(({id,type,x,z,rotation,level,hp,maxHp})=>({id,type,x,z,rotation,level,hp,maxHp})),wave:this.wave,territory:this.territory,rally:this.rally,auto:this.auto,battleInterrupted:this.state==='battle'||(this.state==='result'&&!this.result.win),pendingResult:this.state==='result'&&this.result.win?this.result:null};}
+  serialize(){return {saveVersion:2,lastSavedAt:Date.now(),resources:{...this.resources},buildings:this.buildings.map(({id,type,x,z,rotation,level,hp,maxHp,rank=1,specialization=null})=>({id,type,x,z,rotation,level,hp,maxHp,rank,specialization})),wave:this.wave,territory:this.territory,rally:{...this.rally},auto:this.auto,battleInterrupted:this.state==='battle'||(this.state==='result'&&!this.result.win),pendingResult:this.state==='result'&&this.result.win?this.result:null};}
   restore(s){
-    if(!s||s.saveVersion!==1||!Array.isArray(s.buildings)||s.buildings.length>625)throw Error('저장 형식 오류');
+    if(!s||![1,2].includes(s.saveVersion)||!Array.isArray(s.buildings)||s.buildings.length>625)throw Error('저장 형식 오류');
     if(!s.resources||!Object.keys(C.initialResources).every(k=>Number.isFinite(s.resources[k])&&s.resources[k]>=0&&s.resources[k]<=Number.MAX_SAFE_INTEGER))throw Error('자원 오류');
     const ids=new Set(),occupied=new Set();let keeps=0;
     for(const b of s.buildings){const d=C.buildings[b.type];if(!d||!Number.isInteger(b.id)||b.id<=0||ids.has(b.id)||![b.x,b.z,b.rotation,b.level].every(Number.isInteger)||b.x<0||b.z<0||b.x+d.size>C.size||b.z+d.size>C.size||b.level<1||b.level>5||!Number.isFinite(b.hp)||!Number.isFinite(b.maxHp)||b.maxHp<=0||b.hp<0||b.hp>b.maxHp)throw Error('건물 오류');ids.add(b.id);if(b.type==='keep')keeps++;for(let z=b.z;z<b.z+d.size;z++)for(let x=b.x;x<b.x+d.size;x++){const i=z*C.size+x;if(occupied.has(i))throw Error('중복 점유');occupied.add(i);}}
     if(keeps!==1||!Number.isInteger(s.wave)||s.wave<1||s.wave>10||!Number.isInteger(s.territory)||s.territory<7||s.territory>10||!Number.isFinite(s.lastSavedAt))throw Error('진행 오류');
-    this.resources={...s.resources};this.buildings=s.buildings.map(b=>({...b,cooldown:0,target:-1,targetGeneration:0}));this.nextId=Math.max(...s.buildings.map(b=>b.id))+1;this.wave=s.wave;this.territory=s.territory;this.auto=s.auto!==false;
+    const restored=s.buildings.map(({id,type,x,z,rotation,level,hp,maxHp,rank,specialization})=>{
+      if(s.saveVersion===1){rank=1;specialization=null;}
+      if(!Number.isInteger(rank)||rank<1||rank>C.fusion.maxRank||(!isFusionTower(type)&&rank!==1))throw Error('합성 등급 오류');
+      if(rank===C.fusion.maxRank?!Object.hasOwn(C.fusion.branches[type]||{},specialization):specialization!==null)throw Error('타워 특화 오류');
+      const b={id,type,x,z,rotation,level,hp,maxHp,rank,specialization,cooldown:0,target:-1,targetGeneration:0};
+      if(s.saveVersion===2&&maxHp!==maxHealth(b))throw Error('건물 최대 체력 오류');return b;
+    });
+    this.resources={...s.resources};this.buildings=restored;this.nextId=Math.max(...s.buildings.map(b=>b.id))+1;this.wave=s.wave;this.territory=s.territory;this.auto=s.auto!==false;
     if(s.rally&&Number.isFinite(s.rally.x)&&Number.isFinite(s.rally.z)&&s.rally.x>=0&&s.rally.z>=0&&s.rally.x<C.size&&s.rally.z<C.size)this.rally={...s.rally};
     // Prototype interruption policy: retry the same wave, preserve damage, restore keep only.
     if(s.battleInterrupted||this.keep.hp<=0)this.keep.hp=this.keep.maxHp;

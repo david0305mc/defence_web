@@ -3,6 +3,13 @@ export const CONFIG = {
   size:25, cellSize:1.45, capacity:2048, tick:1/30, preparationSeconds:60,
   initialResources:{gold:520,wood:420,stone:240}, initialTerritory:7,
   offlineCap:7200, economyInterval:1, maxWaves:10,
+  // Fusion is experimental balance; resource upgrade levels remain independent.
+  fusion:{maxRank:3,damageMultiplier:1.7,hpMultiplier:1.5,rangePerRank:.3,
+    branches:{
+      archer:{rapid:{name:'연사',desc:'공격 간격 35% 감소 · 단일 적 집중',interval:.65,color:0xe0a24b},pierce:{name:'관통',desc:'일직선의 적 최대 3마리 관통',pierce:3,pierceWidth:.6,color:0x7cad70}},
+      cannon:{blast:{name:'광역 포격',desc:'폭발 반경 55% 증가',splash:1.55,color:0xd9a45b},focus:{name:'집중 포격',desc:'피해 60% 증가 · 폭발 반경 55% 감소',damage:1.6,splash:.45,color:0xc77458}},
+      frost:{blizzard:{name:'눈보라',desc:'둔화 반경 60% 증가',splash:1.6,color:0x91dcdd},deep:{name:'혹한',desc:'한 적의 이동 속도를 82% 감소',single:true,slow:.18,color:0x8d9fe2}}
+    }},
   resources:{gold:'골드',wood:'목재',stone:'석재'},
   buildings:{
     keep:{name:'왕국 본부',size:3,hp:2200,cost:{},color:0xe4d5af, siege:30},
