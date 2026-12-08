@@ -58,3 +58,8 @@ unity/*/*/*_BackUpThisFolder_ButDontShipItWithYourGame/
 unity/*/*/*_BurstDebugInformation_DoNotShip/
 Thumbs.db
 Desktop.ini
+
+# Unity 포팅 대조 검사 도구 산출물
+unity/tools/SimParity/Runner/bin/
+unity/tools/SimParity/Runner/obj/
+unity/tools/SimParity/out-*.json

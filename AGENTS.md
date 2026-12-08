@@ -8,12 +8,22 @@
 
 ## 범위와 기준
 
-- 이 프로젝트는 **Three.js 기반 3D 왕국 건설·생존 타워디펜스**다. Unity 프로젝트로 생성하거나 C#·Unity 전용 패키지를 추가하지 않는다.
+- 이 프로젝트는 **3D 왕국 건설·생존 타워디펜스**다. 원본은 `kingdom/`의 Three.js 웹 버전이며, `unity/Defence_web/Defence_web/`에 Unity 포팅 버전을 단계별로 만든다. 웹 버전은 유지한다. Unity 포팅 규칙은 아래 "Unity 포팅" 절을 따른다.
 - 사용자의 최신 명시적 지시를 우선한다. 확정 기획은 `docs/GAME_DESIGN.md`, 구조는 `docs/ARCHITECTURE.md`, 단계는 `docs/DEVELOPMENT_PLAN.md`, 측정은 `docs/PERFORMANCE_PLAN.md`를 확인한다.
 - 사용자가 제공한 전체 기획의 27개 항목 정리본은 `docs/ORIGINAL_REQUIREMENTS.md`에 보관한다. 이후 개발 시 함께 참고하되 Unity 기술·폴더 구조는 원안으로 구분하고, 문서 보관을 엔진 전환이나 전체 구현 승인으로 해석하지 않는다.
 - Phase 0 문서는 설계 시점 기록이다. 이후 사용자의 모바일 플레이·배포 요청으로 `kingdom/`에 Three.js 플레이 프로토타입을 추가했다. 현재 구현 범위와 검증은 `kingdom/README.md`를 확인한다. 미구현 설계를 구현 완료로 가정하지 않는다.
 - 원 요청에 따라 단계별로 작업하고 완료 보고 후 다음 지시를 기다린다. 사용자가 여러 단계를 승인했으면 승인된 범위에서 계속한다.
 - 미확정 수치·배포·인증·서버·전투 중단 정책을 임의로 확정하지 않는다. 시험값은 제안/실험값임을 표시한다.
+
+## Unity 포팅
+
+- 원본 동작은 `kingdom/dist/`의 웹 버전이다. 포팅은 원본 규칙·수치를 그대로 옮기는 것을 기본으로 하고, 의도적으로 바꾼 동작은 문서에 적는다.
+- 진행 순서(사용자 승인): 1단계 규칙·전투 시뮬레이션을 순수 C#으로 포팅·테스트 → 2단계 3D 화면·입력 → 3단계 UI·영웅·이펙트·사운드. 각 단계 완료 보고 후 다음 지시를 기다린다.
+- 시뮬레이션(`Assets/Scripts/Simulation/`)은 `noEngineReferences` 어셈블리로 두고 UnityEngine·MonoBehaviour·씬·저장 API를 참조하지 않는다. 화면·입력·저장은 별도 어셈블리에서 시뮬레이션 명령을 호출한다.
+- UI는 uGUI, 다수의 적은 GPU 인스턴싱(`Graphics.RenderMeshInstanced` 등)으로 그린다. 적마다 GameObject를 만들지 않는다.
+- 웹 버전과 같은 결과를 내도록 JS 의미를 지킨다: 적 배열은 Float32 저장·double 계산, `Math.round`·`Math.hypot`은 `JsMath`를 사용한다.
+- 시뮬레이션을 바꾸면 EditMode 테스트(`Assets/Tests/EditMode/`)와 `unity/tools/SimParity/`의 웹 대조 검사를 실행한다. Unity 에디터로 확인하지 못한 항목은 보고에 명시한다.
+- 새 패키지는 필요한 최소만 추가하고 먼저 보고한다.
 
 ## 작업 절차
 
