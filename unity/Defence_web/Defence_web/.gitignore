@@ -1,0 +1,55 @@
+# Unity-generated caches, temporary files and local editor settings
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+
+# Build output and profiling captures
+/[Bb]uild/
+/[Bb]uilds/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/*_BackUpThisFolder_ButDontShipItWithYourGame/
+/*_BurstDebugInformation_DoNotShip/
+
+# Generated IDE projects and machine-local settings
+/.vs/
+/.idea/
+/.vscode/
+/.gradle/
+/*.csproj
+/*.unityproj
+/*.sln
+/*.slnx
+/*.suo
+/*.user
+/*.userprefs
+/*.pidb
+/*.booproj
+/*.opendb
+/*.VC.db
+
+# Crash reports and standalone build packages at the project root
+/sysinfo.txt
+/crashlytics-build.properties
+/*.apk
+/*.aab
+/*.unitypackage
+/*.app/
+
+# Unity-generated asset folders (ignore their matching metadata too)
+/[Aa]ssets/[Ee]ditor[Dd]efault[Rr]esources/[Rr]ider/
+/[Aa]ssets/[Ee]ditor[Dd]efault[Rr]esources/[Rr]ider.meta
+/[Aa]ssets/[Aa]ddressable[Aa]ssets[Dd]ata/*/*.bin*
+/[Aa]ssets/[Ss]treamingAssets/aa/
+/[Aa]ssets/[Ss]treamingAssets/aa.meta
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Keep source assets and their .meta files, Packages (including lock files),
+# and ProjectSettings under version control. Do not ignore *.dll globally:
+# native and managed plugins inside Assets may be required by the game.
