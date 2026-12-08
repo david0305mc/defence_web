@@ -1,65 +1,102 @@
 # Unity 포팅 현황
 
-원본: `kingdom/dist/` (Three.js 웹 버전). Unity 프로젝트: `unity/Defence_web/Defence_web/` (Unity 6000.3.21f1, URP).
+원본은 `kingdom/dist/`의 Three.js 웹 버전이며, Unity 프로젝트는 `unity/Defence_web/Defence_web/`이다. Unity **6000.3.21f1 / URP**를 사용한다. 웹 버전은 유지한다.
 
-## 단계
+## 구현 범위
 
-| 단계 | 내용 | 상태 |
-|---|---|---|
-| 1 | 규칙·전투 시뮬레이션을 순수 C#으로 포팅, 테스트 | 완료 (Unity 에디터 컴파일·Test Runner 실행은 미확인) |
-| 2 | 3D 화면(GPU 인스턴싱)·카메라·터치 입력·저장(JSON) | 코드 완료 · Unity 에디터 실행과 실제 기기 성능 측정은 미확인 |
-| 3 | uGUI HUD·메뉴, 영웅 연출, 이펙트, 사운드 | 대기 |
-
-## 1단계 구성
-
-`Assets/Scripts/Simulation/` — `DefenceWeb.Simulation` 어셈블리(`noEngineReferences`).
-
-| 파일 | 웹 원본 |
+| 단계 | 현재 내용 |
 |---|---|
-| `GameConfig.cs` | `config.js` |
-| `Kingdom.cs` · `Kingdom.Combat.cs` · `Kingdom.Save.cs` | `simulation.js` |
-| `Hero.cs` | `hero.js` |
-| `Infantry.cs` | `infantry.js` |
-| `TowerRules.cs` | `tower-growth.js` · `tower-limits.js` · `recovery.js` |
-| `WaveSpawns.cs` | `wave-spawns.js` |
-| `Navigation.cs` | `walk-field.js` · `retaliation-routes.js` · `MinHeap` |
-| `EnemyUnits.cs` | 적 SoA 배열 · `DamageFeed` · 투석 |
-| `JsMath.cs` | JS `Math.round`·`Math.hypot`·Float32Array·seededRandom 동작 재현 |
+| 1 · 규칙 | 엔진 참조 없는 C# 시뮬레이션, JS 의미 보존, 저장 코덱, 웹 대조 검사 |
+| 2 · 화면·입력 | 지형·건물, GPU 인스턴싱 적, 터치·마우스, 카메라, 로컬 파일 저장 |
+| 3 · 표현·UI | 전투 효과, 체력바·피해 숫자, 영웅 관절 모델·QWER 연출, 반응형 uGUI 메뉴, 보병·적 장비, 인트로·음악·효과음 |
 
-`Assets/Tests/EditMode/` — 웹 테스트 중 시뮬레이션·저장 부분(simulation·fusion·wave-pressure·retaliation·enemy-attacks·save-store)과 성능 측정 부하 검사, 67개.
+SampleScene에서 Play를 누르면 `KingdomRunner`가 자동 생성된다. 10초 인트로는 건너뛸 수 있고, **나의 왕국 시작하기**를 눌러 진행한다. 처음에는 소리가 꺼져 있다.
 
-## 2단계 구성
+## 이번 표현·UI 포팅
 
-플레이 버튼을 누르면 `KingdomRunner`가 자동으로 만들어진다(씬 편집 불필요, SampleScene에서 바로 실행).
+- 검객 세온: 노란 갑옷, 일곱 렌즈, 긴 검. Q 회전·잔상·연쇄 참격, W 명상·회복 입자, E 칼날 발광, R 각성·속도 궤적.
+- 사냥꾼 리아: 붉은 안경·망토, 손목 석궁·등 석궁. Q 구르기·잔상, W 재장전·은화살 표식, E 반동·밀치기·벽 기절 표시, R 각성 궤적.
+- 카룬: 황금 장식·뿔·무기, Q 강화 타격, W 연결선·쇠약, E 장판·룬, R 확대·오라.
+- 공격 후 0.18초 회복 동안 공격 방향 유지. 그 후 최단 각도로 최대 7rad/s 회전. 수동 이동은 잠금을 해제한다. 판정과 피해 시점은 바꾸지 않는다.
+- 포탄·화살·메테오·수리·타격·사망·투석·보스 예고, 대포 포신 회전·반동, 제한된 풀의 체력바·피해 숫자.
+- 하단 건설/영웅/지휘/설정 메뉴, 한 명 출전 선택, QWER 설명·재사용 시간, 합성, 폐허별 복구, 초기화 동의 화면.
+- 세로/가로와 `Screen.safeArea`에 맞춰 UI 배치. 메뉴를 열면 전투를 일시정지하고 닫으면 이전 정지 상태로 돌아간다.
+- 보병 갑옷·투구·방패·검·걷기·타격·사망·경로·체력바. 적은 등급별 갑옷·뿔을 인스턴싱으로 추가한다.
+- 웹 자체 테마의 20초 PCM 루프와 최대 네 개 효과음 음원. 소리·음악 볼륨·피해 숫자 설정은 기기에 저장한다.
+- 새 외부 패키지나 원작 게임의 바이너리 모델/음원을 추가하지 않았다. 외형은 웹의 자체 저폴리 모델을 포팅했다.
 
-| 위치 | 내용 |
+## 코드 경계
+
+| 경로 (`Assets/` 기준) | 역할 |
 |---|---|
-| `Scripts/Persistence/` (`DefenceWeb.Persistence`, 엔진 무관) | 웹과 같은 저장 JSON(`SaveCodec`), 저장·백업·초기화 규칙(`SaveStore`, 웹 save-store.js) |
-| `Scripts/Game/KingdomRunner.cs` | 구성 루트. 30Hz 고정 Tick(프레임당 최대 5회), 7초마다·백그라운드 전환 시 저장 |
-| `Scripts/Game/Rendering/` | 지형·건물(웹 모델 치수·색), 적 GPU 인스턴싱(`Graphics.RenderMeshInstanced`, 적마다 GameObject 없음), 보병·영웅 임시 모델, 최소 이펙트 |
-| `Scripts/Game/CameraRig.cs` | 웹과 같은 고정 시점 직교 카메라, 줌 0.65~2.5, 이동 ±15 |
-| `Scripts/Game/Input/` | 터치(한 손가락 이동·두 손가락 확대·탭), 마우스(끌기·휠·클릭·오른쪽 클릭 영웅 이동), 단축키 |
-| `Scripts/Game/GameController.cs` | 건설·이동·합성·집결지·메테오·영웅 이동/스킬 명령. 터치는 미리보기 후 확정 |
-| `Scripts/Game/UI/Hud.cs` | 임시 조작 UI(uGUI, 코드 생성). 3단계에서 정식 UI로 바꾼다 |
-| `Scripts/Game/Benchmark.cs` | 적 500/1000/2000 지속 부하 성능 측정(2초 예열 + 20초). 결과는 화면·Console에 표시 |
+| `Scripts/Simulation/` | `noEngineReferences`: 규칙·경제·경로·전투·영웅·보병·JS 계산 의미 |
+| `Scripts/Persistence/` | 엔진 무관 저장 JSON·검증·백업·초기화 기록 |
+| `Scripts/Presentation/` | 엔진 무관 피해 표시 상태·영웅 회복/회전·인트로/포커스 상태 |
+| `Scripts/Game/KingdomRunner.cs` | 30Hz 고정 Tick, 입력·표현 연결, 저장/앱 생명주기 |
+| `Scripts/Game/Rendering/` | 공유 메시, 적 GPU 인스턴싱, 제한된 전투 효과 풀, 영웅/보병 화면 |
+| `Scripts/Game/UI/` | uGUI HUD·모바일 배치·스크롤 메뉴·전투 오버레이 |
+| `Scripts/Game/GameAudio.cs` | 자체 음악·효과음 합성, 음원 제한, 앱 중단/복귀 |
+| `Resources/DefenceWeb/InstancedColor.shader` | 빌드에 포함되는 투명·가산 인스턴싱 셰이더 |
+| `Tests/EditMode/` | 규칙·저장·표현 상태 자동 검사 |
+| `Tests/PlayMode/` | 실제 Unity 객체·메뉴·앱 콜백·파일 저장·렌더링 부하 검사 |
+| `Editor/ValidationBuild.cs` | 검증용 Windows Development Player 빌드 진입점 |
 
-- 저장 위치: `Application.persistentDataPath/saves/*.json`. 형식은 웹 localStorage 값과 같아 웹 저장을 그대로 넣어도 읽힌다.
-- Unity 좌표는 웹(Three.js)과 같은 화면이 되도록 Z축을 뒤집는다(`Coords`).
+## 저장·앱 복귀
 
-## 검증
+- 기본 경로: `Application.persistentDataPath/saves/*.json`. 자동 저장 7초, 명령 성공, 포커스 상실·백그라운드·종료 때 저장한다. 인트로만 본 상태나 시험 전투는 실제 왕국 저장을 덮지 않는다.
+- 임시 파일에 먼저 쓰고 원자적 교체한다. 교체를 지원하지 않는 플랫폼은 이전 파일을 지우지 않고 저장 실패로 보고한다. 별도 정상 백업으로 손상 저장을 복구한다.
+- 포커스/백그라운드와 사용자의 일시정지는 별도 상태다. 복귀 시 쌓인 Tick을 몰아서 실행하지 않는다. 취소된 터치를 복귀 후 탭으로 처리하지 않는다.
+- 서버 계정·서버 시간·기기 간 동기화는 없다. 오프라인 생산은 기기 시각 기준 최대 2시간이다. 재실행 시 전투는 웹 규칙에 따라 준비 상태에서 다시 시작한다.
+- 검증 실행에는 `-defence-save-dir <별도 폴더>`를 전달한다. Editor/Development 빌드에서만 적용되며 실제 사용자 저장과 분리한다.
 
-- `unity/tools/SimParity`: 같은 시드·명령으로 웹 원본과 C#을 돌려 Tick 단위 상태를 비교. 12개 시나리오(영웅 3종, 합성 특화 6종, 보복, 공성·투석·보스 웨이브, 저장 왕복) 모두 **완전 일치**.
-- 일부러 규칙을 틀리게 바꾸면 테스트와 대조 검사가 모두 실패함을 확인.
-- 저장 JSON: 대조 검사의 저장 왕복에서 웹 `JSON.stringify` 결과와 글자 단위로 같음. 저장소 테스트(초기화·백업·손상 저장) 포함 EditMode 테스트 67개 통과.
-- 2단계 Unity 코드는 Unity API 대체 선언으로 컴파일만 확인했다. 실제 Unity 에디터 실행·화면 확인은 아직 하지 않았다.
-- 시뮬레이션만 잰 Tick 시간(클라우드 Xeon 2.1GHz, 렌더링 제외): 적 500/1000/2000 모두 p95 0.5ms 미만. 실제 모바일 30FPS 여부는 기기에서 `성능` 버튼으로 재야 한다.
+## 성능 측정
 
-## 원본과 다른 점
+도움·설정 아래의 **적 500/1000/2000마리 성능 측정**을 사용한다. 웹과 같은 Splash 지속 부하, 시드 `0x5EED`, 2초 예열 + 20초 측정이다. 영웅은 시험 부하에서 제외된다. 종료하면 실제 왕국으로 돌아온다.
 
-- 영웅 테스트(hero·hero-roster·hero-skills·hero-motion)와 보병·회복·전술 테스트 중 화면(Three.js)이 섞인 항목은 아직 옮기지 않았다. 영웅·보병 규칙은 대조 검사로 확인한다.
-- 웹 저장소의 "다른 탭에서 초기화" 보호는 같은 규칙으로 옮겼지만, Unity에서는 한 번에 한 앱만 실행되므로 거의 쓰이지 않는다.
-- v2 이상 저장에서 `specialization` 키가 아예 없으면 웹은 거부하지만 C#은 `null`로 읽는다.
-- `Date.now()` 대신 `KingdomOptions.NowMs`로 시각을 주입한다.
-- 범위 탐색 콜백(`Nearby`)이 람다를 쓰므로 Tick마다 작은 할당이 생긴다. 기기 성능 측정 후 필요하면 정리한다.
-- 2단계 화면은 웹을 단순화했다: 섬은 다각기둥, 보병·영웅은 임시 모델, 이펙트는 공 모양 표시, 체력바·피해 숫자·인트로·사운드 없음(3단계).
-- 반투명 재질은 실행 중 URP Lit 설정을 바꿔 만든다. 빌드에서 투명 변형이 빠지면 불투명하게 보일 수 있어 3단계에서 재질 에셋으로 바꾼다.
+- 결과: 평균 FPS, 프레임 p50/p95/p99/최대, 33.33ms 초과율, Tick p50/p95/최대, 활성 적 범위.
+- 기기/CPU/GPU/해상도/플랫폼/Unity 버전/품질/vSync/프레임 제한과 시간 제한으로 버린 시뮬레이션 시간을 함께 기록한다.
+- 화면·Console과 `Application.persistentDataPath/benchmarks/*.json`에 남는다. 측정 중 다른 명령은 차단하고, 앱 전환·포커스 상실·화면 회전 시 취소한다.
+- 실제 Android/iOS 기기 결과 없이 모바일 30FPS 달성을 주장하지 않는다.
+
+## 재현 명령
+
+```powershell
+# 실제 Unity EditMode
+& '<Unity>/Editor/Unity.exe' -batchmode -nographics -projectPath '<프로젝트>' -runTests -testPlatform EditMode -testResults '<결과.xml>' -logFile '<로그>'
+
+# PlayMode: 그래픽 장치 사용, 반드시 별도 저장 폴더
+& '<Unity>/Editor/Unity.exe' -batchmode -projectPath '<프로젝트>' -runTests -testPlatform PlayMode -defence-save-dir '<시험 저장>' -testResults '<결과.xml>' -logFile '<로그>'
+
+# 검증용 Windows 빌드
+& '<Unity>/Editor/Unity.exe' -batchmode -quit -projectPath '<프로젝트>' -executeMethod DefenceWeb.Editor.ValidationBuild.Windows -defence-build-output '<출력.exe>' -logFile '<로그>'
+```
+
+웹과 C# 대조는 `unity/tools/SimParity/README.md`를 따른다. SDK 10의 기본 net8 참조 팩이 없는 PC에서는 설치된 SDK 8의 `dotnet.dll`로 실행할 수 있다. 최신 검증 결과와 기기 한계는 아래에 기록한다.
+
+## 원본과 남은 차이
+
+- 렌더링은 Unity URP의 저폴리 재현이다. Three.js와 픽셀 단위 동일함을 보장하지 않으며 실제 원작 캐릭터 모델이 아니다.
+- 화면이 섞인 웹 영웅·보병 테스트 전체를 옮긴 것은 아니다. 전투 규칙은 동일 시드 웹 대조 검사로, 표현은 별도 상태·런타임 검사로 확인한다.
+- v2 이상 저장에서 `specialization` 키 자체가 없을 때 웹은 거부하지만 C#은 `null`로 읽는 기존 차이가 있다.
+- `Nearby` 등의 람다로 Tick 할당이 남아 있다. 실기기 측정 후 최적화 여부를 결정한다.
+- 실제 휴대폰의 터치·노치·발열·절전·OS 강제 종료·앱 복귀는 연결된 기기에서 추가 확인해야 한다.
+
+## 2026-12-08 검증 결과
+
+- Unity 6000.3.21f1 실제 EditMode **80/80**, PlayMode **8/8** 통과. PlayMode에는 메뉴/영웅 표현/파일 저장·정상 백업/앱 콜백/터치 취소/음원 제한/렌더링 부하가 포함된다.
+- 엔진 없이 실행한 C# 검사 **80/80**, 웹 `npm run check` 및 `npm test` **202/202** 통과.
+- 웹·C# 대조 **12개 시나리오, 1,496개 스냅샷 완전 일치**. 시뮬레이션 규칙·수치는 이번 작업에서 변경하지 않았다.
+- Windows Development Player 빌드 성공. 세로 **720×960**와 가로 **1280×720**에서 인트로, 건설 목록·미리보기, 영웅 교체, 설정 스크롤, 전투 효과·체력바·피해 숫자, 저장 후 재실행을 화면으로 확인했다. 플레이어 로그에 런타임 예외 없음.
+- 음악 PCM의 유한값·비무음·최대 진폭과 음원 개수/클립 재사용을 자동 검사했다. 실제 스피커 청취 품질 평가는 하지 않았다.
+- 아래는 **Ryzen 5 3600 / GTX 1660**, 품질 PC, vSync 0, 60FPS 제한, 2초 예열 + 20초 지속 부하 결과다. Editor 검증 당시 다른 시험 플레이어도 열려 있었으므로 OS·다른 앱 부하가 포함될 수 있다.
+
+| 실행 조건 | 활성 적 | 평균 FPS | 프레임 p50 / p95 / p99 / 최대(ms) | Tick p95(ms) | 33.33ms 초과 | 버린 시뮬레이션 시간 |
+|---|---:|---:|---|---:|---:|---:|
+| Editor 640×480 | 500 유지 | 60.0 | 16.67 / 16.73 / 16.94 / 22.38 | 1.976 | 0% | 0초 |
+| Editor 640×480 | 1,000 유지 | 60.0 | 16.67 / 16.74 / 17.04 / 27.24 | 3.719 | 0% | 0초 |
+| Editor 640×480 | 2,000 유지 | 59.3 | 16.67 / 19.30 / 22.01 / 168.72 | 7.488 | 0.3% | 0.019초 |
+| Windows Player 1280×720 | 2,000 유지 | 59.8 | 16.67 / 17.01 / 17.07 / 17.38 | 2.227 | 0% | 0초 |
+
+- GPU 인스턴싱 변형은 Keep All로 보존한다. Lit/Emission 재질을 Resources에 포함하고, 반투명 표현은 전용 InstancedColor 셰이더로 통일했다. 실행 중만 생성되는 재질의 변형이 빌드에서 사라지는 문제를 방지한다. 근거: [Unity Graphics 설정](https://docs.unity.com/en-us/engine/6000.3/manual/unity-editor/editor-settings-reference/comp-manager-group/class-graphics-settings).
+- 연결된 Android 기기가 없어 **실제 모바일 FPS·터치·노치·OS 앱 복귀는 미검증**이다. 앱 콜백 자동 검사와 PC 재실행 검증을 실기기 검증으로 간주하지 않는다. Android/iOS 설치 빌드도 이번에는 생성하지 않았다.
+- 웹 소스·패키지·사이트 접근 정책은 변경하지 않았다. Unity Windows 실행 파일은 웹 테스트 사이트에 배포하는 산출물이 아니므로 기존 웹 사이트를 교체하지 않았다.

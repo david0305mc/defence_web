@@ -29,7 +29,9 @@ namespace DefenceWeb.Game.Rendering
         {
             long key = hex;
             if (Cache.TryGetValue(key, out var m) && m != null) return m;
-            m = new Material(Lit) { name = $"Solid_{hex:X6}", enableInstancing = true };
+            var template = Resources.Load<Material>("DefenceWeb/Surface");
+            m = template != null ? new Material(template) : new Material(Lit);
+            m.name = $"Solid_{hex:X6}"; m.enableInstancing = true;
             SetColor(m, ToColor(hex));
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", smoothness);
@@ -42,7 +44,9 @@ namespace DefenceWeb.Game.Rendering
         {
             long key = ((long)hex << 24) ^ emission ^ ((long)(intensity * 100) << 50);
             if (Cache.TryGetValue(key, out var m) && m != null) return m;
-            m = new Material(Solid(hex)) { name = $"Glow_{hex:X6}" };
+            var template = Resources.Load<Material>("DefenceWeb/Glow");
+            m = new Material(template != null ? template : Solid(hex)) { name = $"Glow_{hex:X6}" };
+            SetColor(m, ToColor(hex));
             m.EnableKeyword("_EMISSION");
             m.SetColor("_EmissionColor", ToColor(emission) * intensity);
             Cache[key] = m;
@@ -52,30 +56,7 @@ namespace DefenceWeb.Game.Rendering
         /// <summary>반투명 재질(설치 미리보기·범위 표시). 새 인스턴스를 돌려주므로 색을 바꿔도 된다.</summary>
         public static Material Transparent(int hex, float alpha)
         {
-            var m = new Material(Lit) { name = $"Glass_{hex:X6}" };
-            SetColor(m, ToColor(hex, alpha));
-            if (m.HasProperty("_Surface"))
-            {
-                m.SetFloat("_Surface", 1);
-                m.SetFloat("_Blend", 0);
-                m.SetOverrideTag("RenderType", "Transparent");
-                m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-                m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-                m.SetFloat("_ZWrite", 0);
-                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-            }
-            else
-            {
-                m.SetFloat("_Mode", 3);
-                m.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-                m.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-                m.SetInt("_ZWrite", 0);
-                m.EnableKeyword("_ALPHABLEND_ON");
-            }
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0);
-            m.renderQueue = (int)RenderQueue.Transparent;
-            return m;
+            return FxMaterials.Create(FxBlend.Alpha, ToColor(hex, alpha));
         }
 
         public static void SetColor(Material m, Color c)

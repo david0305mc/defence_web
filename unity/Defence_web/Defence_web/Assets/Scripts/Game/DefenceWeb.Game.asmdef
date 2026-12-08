@@ -4,6 +4,7 @@
     "references": [
         "DefenceWeb.Simulation",
         "DefenceWeb.Persistence",
+        "DefenceWeb.Presentation",
         "Unity.InputSystem",
         "UnityEngine.UI"
     ],

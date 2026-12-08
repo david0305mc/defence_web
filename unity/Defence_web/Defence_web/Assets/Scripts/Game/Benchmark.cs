@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Text;
 using DefenceWeb.Simulation;
 using UnityEngine;
@@ -24,6 +25,8 @@ namespace DefenceWeb.Game
         private float _elapsed;
         private int _activeMin = int.MaxValue;
         private int _activeMax;
+        private double _droppedSeconds;
+        public void RecordDroppedTime(double seconds) { _droppedSeconds+=Math.Max(0,seconds); }
 
         public Benchmark(int target)
         {
@@ -52,6 +55,7 @@ namespace DefenceWeb.Game
             if (_elapsed >= WarmupSeconds) _ticks.Add(_watch.Elapsed.TotalMilliseconds);
         }
 
+        [Serializable]
         public sealed class Report
         {
             public int Target;
@@ -62,6 +66,9 @@ namespace DefenceWeb.Game
             public double Over33;
             public int ActiveMin, ActiveMax;
             public string Device;
+            public string Quality, UnityVersion, RecordedUtc;
+            public double DroppedSeconds;
+            public int VSync, TargetFrameRate;
 
             public string Summary =>
                 $"적 {Target}마리 · 평균 {AverageFps:0.0}FPS · 프레임 p95 {FrameP95:0.0}ms · Tick p95 {TickP95:0.00}ms · 33ms 초과 {Over33 * 100:0.0}%";
@@ -72,6 +79,7 @@ namespace DefenceWeb.Game
                 sb.AppendLine(Summary);
                 sb.AppendLine($"frames={Frames} p50={FrameP50:0.00} p95={FrameP95:0.00} p99={FrameP99:0.00} max={FrameMax:0.00} ms");
                 sb.AppendLine($"tick p50={TickP50:0.000} p95={TickP95:0.000} max={TickMax:0.000} ms · active {ActiveMin}..{ActiveMax}");
+                sb.AppendLine($"quality={Quality} vsync={VSync} targetFPS={TargetFrameRate} dropped simulation time={DroppedSeconds:0.000}s · Unity {UnityVersion}");
                 sb.Append(Device);
                 return sb.ToString();
             }
@@ -107,7 +115,17 @@ namespace DefenceWeb.Game
                 ActiveMin = _activeMin == int.MaxValue ? 0 : _activeMin,
                 ActiveMax = _activeMax,
                 Device = $"{SystemInfo.deviceModel} · {SystemInfo.processorType} · {SystemInfo.graphicsDeviceName} · {Screen.width}x{Screen.height} · {Application.platform}",
+                Quality=QualitySettings.names[QualitySettings.GetQualityLevel()], VSync=QualitySettings.vSyncCount,
+                TargetFrameRate=Application.targetFrameRate, UnityVersion=Application.unityVersion,
+                RecordedUtc=DateTime.UtcNow.ToString("O"), DroppedSeconds=_droppedSeconds,
             };
+        }
+
+        public static string SaveReport(Report report)
+        {
+            string folder=Path.Combine(Application.persistentDataPath,"benchmarks");Directory.CreateDirectory(folder);
+            string path=Path.Combine(folder,DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff")+"-"+report.Target+".json");
+            File.WriteAllText(path,JsonUtility.ToJson(report,true));return path;
         }
     }
 }

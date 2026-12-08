@@ -125,7 +125,7 @@ namespace DefenceWeb.Game
             {
                 SelectedId = 0;
                 _runner.World.HideRange();
-                _runner.Rig.LookAtCell(Sim.Hero.X, Sim.Hero.Z);
+                _runner.Rig.LookAtCell(Sim.Hero.X, Sim.Hero.Z, true);
             }
             Revision++;
         }
@@ -267,7 +267,7 @@ namespace DefenceWeb.Game
                 case CommandMode.Build:
                 {
                     var r = Sim.Build(BuildType, x, z, Rotation);
-                    if (Report(new CommandResult(r.Error), $"{GameConfig.Buildings[BuildType].Name} 건설 완료")) ShowGhost(px, pz, target);
+                    if (Report(new CommandResult(r.Error), $"{GameConfig.Buildings[BuildType].Name} 건설 완료")) { _runner.Audio.Play(3); ShowGhost(px, pz, target); }
                     return;
                 }
                 case CommandMode.Move:
@@ -340,6 +340,7 @@ namespace DefenceWeb.Game
         }
 
         public void UpgradeSelected() => Report(Sim.Upgrade(SelectedId), "강화했습니다");
+        public void SelectHero(HeroId id){if(Report(Sim.SelectHero(id),GameConfig.HeroRoster[id].Name+" 출전"))SetHeroPanel(true);}
 
         public void RepairSelected() => Report(Sim.Repair(SelectedId), "정비했습니다");
 
@@ -412,6 +413,7 @@ namespace DefenceWeb.Game
         public void HeroSkillButton(HeroSkill key)
         {
             var hero = Sim.Hero;
+            if(hero.AutoSkills){ShowToast("자동 스킬을 끄면 직접 사용할 수 있어요");return;}
             var targetKind = hero.SkillTarget(key);
             if (targetKind == HeroSkillTarget.Self)
             {

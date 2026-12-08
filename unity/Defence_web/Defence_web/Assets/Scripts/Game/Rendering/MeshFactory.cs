@@ -76,6 +76,28 @@ namespace DefenceWeb.Game.Rendering
             return b.Build("Box");
         });
 
+        /// <summary>Web heroBodyGeometry: four subdivisions and an .08 rounded edge.</summary>
+        public static Mesh HeroBody() => Cached("hero-body", () =>
+        {
+            var b = new Builder();
+            Vector3 Rounded(Vector3 p)
+            {
+                var inner = new Vector3(Mathf.Clamp(p.x,-.42f,.42f),Mathf.Clamp(p.y,-.42f,.42f),Mathf.Clamp(p.z,-.42f,.42f));
+                return inner + (p-inner).normalized*.08f;
+            }
+            var axes = new[]{Vector3.right,Vector3.up,Vector3.forward};
+            for(int face=0;face<3;face++) for(int sign=-1;sign<=1;sign+=2)
+            {
+                var n=axes[face]*sign*.5f;var u=axes[(face+1)%3];var v=axes[(face+2)%3];
+                for(int x=0;x<4;x++) for(int y=0;y<4;y++)
+                {
+                    float a=x*.25f-.5f,c=y*.25f-.5f;
+                    b.Quad(Rounded(n+u*a+v*c),Rounded(n+u*(a+.25f)+v*c),Rounded(n+u*(a+.25f)+v*(c+.25f)),Rounded(n+u*a+v*(c+.25f)));
+                }
+            }
+            return b.Build("Rounded hero body");
+        });
+
         /// <summary>Three.js CylinderGeometry(위 반지름, 아래 반지름, 높이, 분할). 가운데가 원점.</summary>
         public static Mesh Cylinder(float top, float bottom, float height, int segments) => Cached($"cyl{top}:{bottom}:{height}:{segments}", () =>
         {

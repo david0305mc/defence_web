@@ -25,7 +25,12 @@ namespace DefenceWeb.Game.Input
         private readonly HashSet<int> _overUi = new HashSet<int>();
         private readonly List<RaycastResult> _hits = new List<RaycastResult>();
 
-        public bool Enabled = true;
+        private bool _enabled = true;
+        public bool Enabled
+        {
+            get => _enabled;
+            set { if (_enabled && !value) { _gestures.Clear(); _overUi.Clear(); } _enabled=value; }
+        }
 
         public PointerInput(CameraRig rig, GameController controller)
         {

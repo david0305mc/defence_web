@@ -104,6 +104,7 @@ namespace DefenceWeb.Game.Rendering
             turret.SetParent(g, false);
             Box(turret, .6f, .35f, .8f, 0x70674e, 0, 1.05f, 0);
             var barrel = Cyl(turret, .19f, .25f, 1.15f, 0x45544c, 0, 1.25f, -.25f, 8);
+            barrel.name = "Barrel";
             Rotate(barrel, -Mathf.PI / 2 + .25f, 0, 0);
             var wheelA = Cyl(g, .31f, .31f, .15f, 0x665d44, -.4f, .95f, 0);
             Rotate(wheelA, 0, 0, Mathf.PI / 2);
@@ -200,16 +201,22 @@ namespace DefenceWeb.Game.Rendering
             }
         }
 
-        /// <summary>폐허: 성장은 유지되고 복구를 기다리는 잔해.</summary>
-        private static void Ruin(Transform g, Building b, float s)
+        /// <summary>폐허: 성장은 유지되고 복구를 기다리는 잔해. 웹 ruin-view.js(복구 표식은 화면 위 표시로 그린다).</summary>
+        private static void Ruin(Transform g, Building b, float size)
         {
-            Box(g, s * .9f, .1f, s * .9f, 0x8f8a73, 0, .05f, 0);
-            int pieces = 3 + b.Size * 2;
-            for (int i = 0; i < pieces; i++)
+            void Piece(float w, float h, float d, float x, float y, float z, int tint = 0x847a68, float rx = 0, float ry = 0, float rz = 0)
             {
-                float a = i * 2.39996f, r = (i % 3) * .22f * b.Size;
-                var piece = Box(g, .32f + (i % 2) * .18f, .18f + (i % 3) * .12f, .28f, i % 2 == 1 ? 0x9d9781 : 0x7e7a68, Mathf.Cos(a) * r, .15f, Mathf.Sin(a) * r);
-                Rotate(piece, .2f * (i % 3), a, .15f);
+                var piece = Box(g, w, h, d, tint, x, y, z);
+                Rotate(piece, rx, ry, rz);
+            }
+            Piece(size * .86f, .18f, size * .86f, 0, .12f, 0);
+            Piece(.2f, .55f, size * .65f, -size * .3f, .36f, 0);
+            Piece(size * .45f, .4f, .2f, 0, .3f, -size * .3f);
+            for (int i = 0; i < 5; i++)
+            {
+                int seed = (b.Id * 17 + i * 29) % 97;
+                float x = ((seed % 7) / 6f - .5f) * size * .6f, z = ((seed % 11) / 10f - .5f) * size * .6f;
+                Piece(.3f, .22f + (i % 3) * .07f, .35f, x, .28f, z, i % 2 == 1 ? 0xc19b60 : 0x847a68, i * .18f, i * 1.3f, i * .12f);
             }
         }
     }

@@ -16,6 +16,18 @@ namespace DefenceWeb.Game.Rendering
         private readonly Transform _root;
         private readonly Transform _buildingRoot;
         private readonly Dictionary<int, (GameObject view, string signature)> _buildings = new Dictionary<int, (GameObject, string)>();
+
+        /// <summary>대포 포탑 조준·반동 연출용 부품.</summary>
+        private sealed class CannonParts
+        {
+            public Transform Turret;
+            public Transform Barrel;
+            public Vector3 BarrelRest;
+            public double FiredAt = double.NegativeInfinity;
+        }
+
+        private readonly Dictionary<int, CannonParts> _cannons = new Dictionary<int, CannonParts>();
+        private readonly List<Transform> _banners = new List<Transform>();
         private readonly GameObject _territory;
         private readonly GameObject _entrance;
         private readonly GameObject _rallyFlag;
@@ -151,6 +163,11 @@ namespace DefenceWeb.Game.Rendering
                 var view = BuildingModels.Create(sim, b);
                 view.transform.SetParent(_buildingRoot, true);
                 _buildings[b.Id] = (view, signature);
+                _cannons.Remove(b.Id);
+                var turret = view.transform.Find("Turret");
+                var barrel = turret != null ? turret.Find("Barrel") : null;
+                if (turret != null && barrel != null)
+                    _cannons[b.Id] = new CannonParts { Turret = turret, Barrel = barrel, BarrelRest = barrel.localPosition };
             }
             var removed = new List<int>();
             foreach (var pair in _buildings)
@@ -159,13 +176,59 @@ namespace DefenceWeb.Game.Rendering
             {
                 Object.Destroy(_buildings[id].view);
                 _buildings.Remove(id);
+                _cannons.Remove(id);
             }
+            _banners.Clear();
+            foreach (var pair in _buildings)
+                foreach (var r in pair.Value.view.GetComponentsInChildren<MeshRenderer>())
+                    if (r.gameObject.name == "Banner") _banners.Add(r.transform);
+        }
+
+        /// <summary>대포가 쏠 때: 포탑을 목표로 돌리고 반동을 시작한 뒤 포구 위치를 돌려준다.</summary>
+        public Vector3 FireCannon(int buildingId, Vector3 target, double visualTime, Vector3 fallback)
+        {
+            if (!_cannons.TryGetValue(buildingId, out var c) || c.Turret == null) return fallback;
+            var origin = c.Turret.position;
+            float yaw = Mathf.Atan2(target.x - origin.x, target.z - origin.z) * Mathf.Rad2Deg;
+            c.Turret.rotation = Quaternion.Euler(0, yaw, 0);
+            c.FiredAt = visualTime;
+            c.Barrel.localPosition = c.BarrelRest;
+            return c.Turret.TransformPoint(new Vector3(0, 1.4f, .85f));
+        }
+
+        /// <summary>매 프레임 연출: 피격 흔들림, 포신 반동, 깃발 흔들림. 시뮬레이션 상태를 바꾸지 않는다.</summary>
+        public void Animate(Kingdom sim, double visualTime, float realTime)
+        {
+            foreach (var b in sim.Buildings)
+            {
+                if (!_buildings.TryGetValue(b.Id, out var entry) || entry.view == null) continue;
+                double age = sim.Time - (b.LastHit ?? -1e6);
+                float shake = b.Hp > 0 && age >= 0 && age < .3 ? Mathf.Sin((float)age * 65) * (1 - (float)age / .3f) * .075f : 0;
+                var center = Coords.World(Kingdom.CenterX(b), Kingdom.CenterZ(b));
+                entry.view.transform.position = new Vector3(center.x + shake, 0, center.z + shake * .5f);
+            }
+            foreach (var c in _cannons.Values)
+            {
+                if (c.Barrel == null) continue;
+                float recoil = (float)Presentation.CombatTiming.RecoilDistance(visualTime - c.FiredAt);
+                c.Barrel.localPosition = c.BarrelRest - new Vector3(0, 0, recoil);
+            }
+            foreach (var banner in _banners)
+                if (banner != null) banner.localRotation = Quaternion.Euler(0, -Mathf.Sin(realTime * 1.8f + banner.position.x) * .12f * Mathf.Rad2Deg, 0);
+        }
+
+        public IEnumerable<Building> Ruins(Kingdom sim)
+        {
+            foreach (var b in sim.Buildings)
+                if (b.Hp <= 0) yield return b;
         }
 
         public void Clear()
         {
             foreach (var pair in _buildings) Object.Destroy(pair.Value.view);
             _buildings.Clear();
+            _cannons.Clear();
+            _banners.Clear();
             _renderedVersion = -1;
             _territorySize = -1;
         }

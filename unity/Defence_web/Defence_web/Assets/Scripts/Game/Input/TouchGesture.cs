@@ -27,6 +27,8 @@ namespace DefenceWeb.Game.Input
 
         public int Count => _points.Count;
 
+        public void Clear() { _points.Clear(); _start=null; _consumed=false; }
+
         public void Down(int id, Vector2 p, bool consumed = false)
         {
             _points[id] = p;

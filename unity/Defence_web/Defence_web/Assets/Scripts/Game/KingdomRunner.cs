@@ -4,6 +4,7 @@ using DefenceWeb.Game.Input;
 using DefenceWeb.Game.Rendering;
 using DefenceWeb.Game.UI;
 using DefenceWeb.Persistence;
+using DefenceWeb.Presentation;
 using DefenceWeb.Simulation;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -29,7 +30,12 @@ namespace DefenceWeb.Game
         public GameController Controller { get; private set; }
         public EnemyRenderer Enemies { get; private set; }
         public bool Paused { get; set; }
-        public bool Playing => Sim != null && Sim.Running && !Paused && _benchmark == null;
+        public readonly SessionFlow Flow = new SessionFlow();
+        public GameAudio Audio {get;private set;}
+        /// <summary>피해 숫자 표시(웹 설정과 같음, 기본 켬).</summary>
+        private bool _damageNumbers;
+        public bool DamageNumbers { get=>_damageNumbers; set { _damageNumbers=value;PlayerPrefs.SetInt("DefenceWeb.damageNumbers",value?1:0);PlayerPrefs.Save(); } }
+        public bool Playing => Sim != null && Sim.Running && Flow.CanPlay(Paused) && _benchmark == null;
         public string SaveStatus { get; private set; } = "";
         public Benchmark ActiveBenchmark => _benchmark;
         public Benchmark.Report LastBenchmark { get; private set; }
@@ -41,6 +47,7 @@ namespace DefenceWeb.Game
         private EffectsView _effects;
         private PointerInput _input;
         private Hud _hud;
+        private CombatOverlay _overlay;
         private double _accumulator;
         private float _lastSave;
         private Benchmark _benchmark;
@@ -60,6 +67,7 @@ namespace DefenceWeb.Game
         private void Awake()
         {
             Application.targetFrameRate = 60;
+            _damageNumbers=PlayerPrefs.GetInt("DefenceWeb.damageNumbers",1)==1;
             var camera = Camera.main;
             if (camera == null)
             {
@@ -69,21 +77,23 @@ namespace DefenceWeb.Game
             Rig = new CameraRig(camera);
             CameraRig.SetupLighting();
             EnsureEventSystem();
+            if(camera.GetComponent<AudioListener>()==null)camera.gameObject.AddComponent<AudioListener>();
+            Audio = new GameAudio(transform);
 
             World = new WorldView(transform);
             Enemies = new EnemyRenderer();
             _actors = new ActorRenderer(transform);
-            _effects = new EffectsView(transform);
+            _effects = new EffectsView(World);
 
-            _storage = new FileStorage();
+            _storage = new FileStorage(ValidationSaveDirectory());
             _store = new SaveStore(() => _storage, validate: save => new Kingdom(save.Clone(), Options()));
             LoadGame();
 
             Controller = new GameController(this);
             _input = new PointerInput(Rig, Controller);
+            _overlay = new CombatOverlay(transform);
             _hud = new Hud(this);
-            Sim.Running = true;
-            ShowArrivalMessages();
+            Sim.Running = false;
         }
 
         private void LoadGame()
@@ -109,6 +119,17 @@ namespace DefenceWeb.Game
         }
 
         private string _pendingWarning;
+        /// <summary>Editor/development builds can isolate automated validation from real saves.</summary>
+        public static string ValidationSaveDirectory()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            var args=Environment.GetCommandLineArgs();
+            for(int i=0;i+1<args.Length;i++)if(args[i]=="-defence-save-dir")return args[i+1];
+#endif
+            return null;
+        }
+        public void BeginGame(){Flow.Begin();Sim.Running=Flow.Started;Rig.Recenter();ShowArrivalMessages();}
+        public void SkipIntro(){Flow.Skip();Rig.Recenter();}
 
         private void ShowArrivalMessages()
         {
@@ -139,7 +160,7 @@ namespace DefenceWeb.Game
 
         public void Save()
         {
-            if (_benchmark != null || Sim == null) return;
+            if (_benchmark != null || Sim == null || !Flow.Started) return;
             try
             {
                 _store.Save(() => Sim.Serialize());
@@ -176,6 +197,7 @@ namespace DefenceWeb.Game
             _accumulator = 0;
             World.Clear();
             _effects.Clear();
+            _overlay?.Clear();
             Controller.SetMode(CommandMode.None);
             Controller.Select(null);
             Rig.Recenter();
@@ -184,6 +206,7 @@ namespace DefenceWeb.Game
         public void StartBenchmark(int target)
         {
             if (_benchmark != null) return;
+            Flow.Skip();Flow.Begin();Sim.Running=true;
             Save();
             _savedSim = Sim;
             _benchmark = new Benchmark(target);
@@ -196,6 +219,8 @@ namespace DefenceWeb.Game
         {
             LastBenchmark = _benchmark.Finish();
             Debug.Log("[DefenceWeb] 성능 측정\n" + LastBenchmark);
+            try { Debug.Log("[DefenceWeb] 측정 파일: "+Benchmark.SaveReport(LastBenchmark)); }
+            catch(Exception e) { Debug.LogWarning("측정 파일 저장 실패: "+e.Message); }
             _benchmark = null;
             ReplaceSimulation(_savedSim);
             _savedSim = null;
@@ -205,9 +230,13 @@ namespace DefenceWeb.Game
         private void Update()
         {
             float dt = Mathf.Min(MaxFrameDelta, Time.unscaledDeltaTime);
-            if (_benchmark != null)
+            Flow.Advance(Time.unscaledDeltaTime);
+            if(!Flow.IntroComplete)Rig.Intro((float)(Flow.IntroElapsed/10));
+            else Rig.ApplyIfResized();
+            if (_benchmark != null && Flow.Available)
             {
                 _benchmark.Frame(Time.unscaledDeltaTime, Sim.Alive);
+                _benchmark.RecordDroppedTime(Time.unscaledDeltaTime-dt);
                 _accumulator += dt;
                 int ticks = 0;
                 while (_accumulator >= GameConfig.Tick && ticks < MaxTicksPerFrame)
@@ -216,7 +245,7 @@ namespace DefenceWeb.Game
                     _accumulator -= GameConfig.Tick;
                     ticks++;
                 }
-                if (ticks >= MaxTicksPerFrame) _accumulator = 0;
+                if (ticks >= MaxTicksPerFrame) { _benchmark.RecordDroppedTime(_accumulator); _accumulator = 0; }
                 if (_benchmark.Done) FinishBenchmark();
             }
             else if (Playing)
@@ -232,17 +261,20 @@ namespace DefenceWeb.Game
                 if (ticks >= MaxTicksPerFrame) _accumulator = 0;
             }
 
+            Audio.Consume(Sim);
             _effects.Consume(Sim);
             Sim.Events.Clear();
+            _overlay.Render(Sim, Rig.Camera, _effects.VisualTime, DamageNumbers);
             Sim.DamageFeed.Clear();
             World.SyncBuildings(Sim);
             World.UpdateRally(Sim);
             Enemies.Render(Sim);
             bool heroTargeting = Controller.Mode == CommandMode.HeroW || Controller.Mode == CommandMode.HeroE;
             double heroRange = heroTargeting ? Sim.Hero.Def.Skill(Controller.Mode == CommandMode.HeroW ? HeroSkill.W : HeroSkill.E).Range : 0;
-            _actors.Render(Sim, heroTargeting, heroRange);
-            _effects.Update(dt);
-            _input.Enabled = _benchmark == null;
+            _actors.Render(Sim, Rig.Camera, Playing || _benchmark!=null&&Flow.Available ? dt : 0, heroTargeting, heroRange);
+            _effects.Update(Sim, Playing || _benchmark!=null&&Flow.Available ? dt : 0);
+            World.Animate(Sim, _effects.VisualTime, Time.unscaledTime);
+            _input.Enabled = _benchmark == null && Flow.CanPlay(Paused) && !_hud.ModalOpen;
             _input.Update();
             _hud.Update();
             if (_benchmark == null && Sim.Running && Time.unscaledTime - _lastSave > AutosaveSeconds) Save();
@@ -251,8 +283,15 @@ namespace DefenceWeb.Game
         private void OnApplicationPause(bool paused)
         {
             if (paused) Save();
-            else _accumulator = 0;
+            Flow.SetBackground(paused);
+            _accumulator = 0;
+            Audio?.Suspend(!Flow.Available);
+            if(paused&&_benchmark!=null)CancelBenchmark("앱이 백그라운드로 이동해 측정을 취소했습니다");
         }
+
+        private void OnApplicationFocus(bool focus){Flow.SetFocus(focus);_accumulator=0;Audio?.Suspend(!Flow.Available);if(!focus){Save();if(_benchmark!=null)CancelBenchmark("포커스를 잃어 측정을 취소했습니다");}}
+        public void CancelBenchmark(string message="측정을 중단했습니다"){if(_benchmark==null)return;_benchmark=null;ReplaceSimulation(_savedSim);_savedSim=null;Controller.ShowToast(message,4);}
+        private void OnDestroy(){Audio?.Dispose();}
 
         private void OnApplicationQuit() => Save();
     }

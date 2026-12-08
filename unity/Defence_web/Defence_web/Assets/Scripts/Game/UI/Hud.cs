@@ -8,10 +8,9 @@ using static DefenceWeb.Game.UI.UiFactory;
 namespace DefenceWeb.Game.UI
 {
     /// <summary>
-    /// 2단계 임시 조작 UI(uGUI, 코드 생성). 상태 표시와 명령 버튼만 있다.
-    /// 웹 index.html 수준의 디자인·대화상자는 3단계에서 옮긴다.
+    /// Responsive uGUI command HUD; modal menus and safe-area layout are in Hud.Mobile.
     /// </summary>
-    public sealed class Hud
+    public sealed partial class Hud
     {
         private const float RefreshSeconds = .15f;
 
@@ -41,7 +40,6 @@ namespace DefenceWeb.Game.UI
         private readonly GameObject _benchmarkPanel;
         private readonly Text _benchmarkText;
         private float _nextRefresh;
-        private float _resetArmedUntil;
 
         public Hud(KingdomRunner runner)
         {
@@ -79,17 +77,17 @@ namespace DefenceWeb.Game.UI
 
             // 왼쪽 가운데: 왕국 명령
             var left = Rect("KingdomCommands", t).Anchor(new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(12, 30), new Vector2(170, 300));
-            Column(left);
+            Grid(left);
             _meteor = MakeButton("Meteor", left, "메테오", () => c.SetMode(CommandMode.Meteor));
             _repairAll = MakeButton("Repair", left, "긴급 수리", c.RepairSkill);
             MakeButton("Rally", left, "집결지", () => c.SetMode(CommandMode.Rally));
             MakeButton("Expand", left, "영토 확장", c.Expand);
-            _recover = MakeButton("Recover", left, "전체 복구", c.RecoverAll);
+            _recover = MakeButton("Recover", left, "왕국 복구", OpenRecovery);
             foreach (Transform child in left) child.GetComponent<Image>().Height(50);
 
             // 아래: 건설
             var bar = MakeImage("BuildBar", t, Panel).rectTransform.Anchor(new Vector2(0, 0), new Vector2(1, 0), new Vector2(.5f, 0), new Vector2(0, 8), new Vector2(-24, 92));
-            Row(bar, 6);
+            Grid(bar);
             foreach (var type in GameConfig.BuildTypes)
             {
                 var captured = type;
@@ -107,7 +105,7 @@ namespace DefenceWeb.Game.UI
             Row(heroRow, 4).padding = new RectOffset(0, 0, 0, 0);
             heroRow.Height(48);
             MakeButton("HeroMove", heroRow, "이동", () => c.SetMode(CommandMode.HeroMove));
-            MakeButton("HeroChange", heroRow, "교체", c.CycleHero);
+            MakeButton("HeroChange", heroRow, "교체", OpenRoster);
             var skills = Rect("Skills", hero);
             Row(skills, 4).padding = new RectOffset(0, 0, 0, 0);
             skills.Height(56);
@@ -119,7 +117,7 @@ namespace DefenceWeb.Game.UI
             }
             _heroAuto = MakeButton("HeroAuto", hero, "자동 스킬", c.ToggleHeroAuto, 17);
             _heroAuto.GetComponent<Image>().Height(44);
-            MakeButton("HeroFocus", hero, "영웅 보기", () => c.SetHeroPanel(true), 17).GetComponent<Image>().Height(44);
+            MakeButton("HeroFocus", hero, "스킬 설명", OpenSkills, 17).GetComponent<Image>().Height(44);
 
             // 선택한 건물
             _selected = MakeImage("Selected", t, Panel).gameObject;
@@ -188,6 +186,7 @@ namespace DefenceWeb.Game.UI
             Fill(_toast.rectTransform, 10);
             _toastBox.GetComponent<Image>().raycastTarget = false;
 
+            SetupResponsive();
             Refresh();
         }
 
@@ -201,14 +200,7 @@ namespace DefenceWeb.Game.UI
 
         private void ResetPressed()
         {
-            if (Time.unscaledTime > _resetArmedUntil)
-            {
-                _resetArmedUntil = Time.unscaledTime + 4;
-                _runner.Controller.ShowToast("한 번 더 누르면 모든 진행을 지우고 새 왕국을 시작합니다", 4);
-                return;
-            }
-            _resetArmedUntil = 0;
-            _runner.ResetKingdom();
+            OpenReset();
         }
 
         private Specialization[] BranchOptions()
@@ -243,6 +235,7 @@ namespace DefenceWeb.Game.UI
 
         public void Update()
         {
+            UpdateResponsive();
             var c = _runner.Controller;
             bool toast = c.Toast != null && Time.unscaledTime < c.ToastUntil;
             if (_toastBox.activeSelf != toast) _toastBox.SetActive(toast);
@@ -291,7 +284,6 @@ namespace DefenceWeb.Game.UI
             int ruins = s.Buildings.FindAll(b => b.Hp <= 0 && b.Type != BuildingType.Keep).Count;
             _recover.gameObject.SetActive(ruins > 0);
             _recover.SetText($"폐허 {ruins} 복구");
-            _reset.SetText(Time.unscaledTime < _resetArmedUntil ? "정말 초기화" : "초기화");
 
             foreach (var (button, type) in _builds)
             {
@@ -318,7 +310,7 @@ namespace DefenceWeb.Game.UI
 
             // 선택한 건물
             var selected = s.ById(c.SelectedId);
-            _selected.SetActive(selected != null && c.Mode == CommandMode.None);
+            _selected.SetActive(selected != null && c.Mode == CommandMode.None && !_buildOpen && !_commandsOpen);
             if (selected != null)
             {
                 var d = selected.Def;
@@ -347,7 +339,7 @@ namespace DefenceWeb.Game.UI
 
             // 영웅
             var hero = s.Hero;
-            _heroPanel.SetActive(hero.Enabled);
+            _heroPanel.SetActive(hero.Enabled && c.HeroPanelOpen && !_buildOpen && !_commandsOpen);
             if (hero.Enabled)
             {
                 var def = hero.Def;
@@ -358,8 +350,9 @@ namespace DefenceWeb.Game.UI
                 for (int i = 0; i < 4; i++)
                 {
                     double cd = hero.Cooldowns[(int)keys[i]];
-                    _heroSkills[i].SetText(cd > 0 ? $"{keys[i]} {Math.Ceiling(cd)}" : keys[i].ToString());
-                    _heroSkills[i].interactable = s.State == GameState.Battle && hero.Hp > 0 && cd <= 1e-6;
+                    double remaining=hero.SkillRemaining(keys[i]);
+                    _heroSkills[i].SetText($"{keys[i]} {def.Skill(keys[i]).Name}\n"+(remaining>0?$"활성 {Math.Ceiling(remaining)}초":cd>0?$"{Math.Ceiling(cd)}초":hero.AutoSkills?"자동 대기":"준비"));
+                    _heroSkills[i].interactable = !hero.AutoSkills && s.State == GameState.Battle && hero.Hp > 0 && cd <= 1e-6;
                 }
                 _heroAuto.SetText(hero.AutoSkills ? "자동 스킬 켜짐" : "자동 스킬 꺼짐");
             }

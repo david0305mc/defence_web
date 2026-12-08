@@ -38,15 +38,9 @@ namespace DefenceWeb.Game
                 File.Move(temp, path);
                 return;
             }
-            try
-            {
-                File.Replace(temp, path, null);
-            }
-            catch (System.PlatformNotSupportedException)
-            {
-                File.Delete(path);
-                File.Move(temp, path);
-            }
+            // Fail without deleting the previous save if the platform cannot replace atomically.
+            // SaveStore keeps a separate validated backup; an orphan .tmp is never loaded.
+            File.Replace(temp, path, null);
         }
 
         public void RemoveItem(string key)

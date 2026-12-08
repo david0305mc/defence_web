@@ -1,0 +1,8 @@
+{
+  "name": "DefenceWeb.Tests.PlayMode",
+  "references": ["DefenceWeb.Game", "DefenceWeb.Simulation", "DefenceWeb.Persistence", "DefenceWeb.Presentation", "UnityEngine.TestRunner", "UnityEngine.UI"],
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

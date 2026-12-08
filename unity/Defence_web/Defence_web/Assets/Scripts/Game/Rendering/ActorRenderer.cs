@@ -1,116 +1,42 @@
 using DefenceWeb.Simulation;
 using UnityEngine;
-
 namespace DefenceWeb.Game.Rendering
 {
-    /// <summary>
-    /// 보병(최대 18명)과 영웅을 그린다. 수가 적어 일반 GameObject를 쓴다.
-    /// 2단계 임시 모델이며, 영웅 고유 모델·연출은 3단계에서 옮긴다.
-    /// </summary>
-    public sealed class ActorRenderer
-    {
-        private readonly Transform _root;
-        private readonly Transform[] _soldiers;
-        private readonly Transform _hero;
-        private readonly Transform _heroBody;
-        private HeroId _heroModel = (HeroId)(-1);
-        private readonly GameObject _zone;
-        private readonly GameObject _heroRange;
-
-        public ActorRenderer(Transform root)
-        {
-            _root = root;
-            _soldiers = new Transform[GameConfig.Infantry.Capacity];
-            for (int i = 0; i < _soldiers.Length; i++)
-            {
-                var s = new GameObject($"Soldier {i}").transform;
-                s.SetParent(root, false);
-                Parts.Cyl(s, .22f, .26f, .62f, 0x5f7f9a, 0, .36f, 0, 6);
-                Parts.Mesh(s, MeshFactory.Icosahedron(.2f), Palette.Solid(0xe0c9a6), 0, .82f, 0);
-                Parts.Cone(s, .24f, .22f, 0x8d9aa4, 0, 1.02f, 0, 6);
-                Parts.Box(s, .3f, .38f, .06f, 0xc7b37b, .24f, .45f, .1f);
-                Parts.Box(s, .04f, .7f, .04f, 0x9aa0a3, -.25f, .6f, .1f);
-                s.gameObject.SetActive(false);
-                _soldiers[i] = s;
-            }
-            _hero = new GameObject("Hero").transform;
-            _hero.SetParent(root, false);
-            _heroBody = new GameObject("Body").transform;
-            _heroBody.SetParent(_hero, false);
-            _zone = Parts.Mesh(root, MeshFactory.Disc(1, 32), Palette.Transparent(0xf08a4b, .35f), 0, .05f, 0, false);
-            _zone.name = "HeroZone";
-            _zone.SetActive(false);
-            _heroRange = Parts.Mesh(root, MeshFactory.Ring(.985f, 1, 64), Palette.Transparent(0xa4e8d7, .5f), 0, .07f, 0, false);
-            _heroRange.name = "HeroRange";
-            _heroRange.SetActive(false);
-        }
-
-        private void BuildHero(HeroDef def)
-        {
-            foreach (Transform child in _heroBody) Object.Destroy(child.gameObject);
-            int color = def.Color;
-            Parts.Cyl(_heroBody, .3f, .38f, .9f, color, 0, .5f, 0, 8);
-            Parts.Mesh(_heroBody, MeshFactory.Icosahedron(.27f), Palette.Solid(0xe5cfaa), 0, 1.15f, 0);
-            Parts.Cone(_heroBody, .4f, .5f, 0x3e4a52, 0, 1.48f, 0, 8);
-            if (def.Id == HeroId.Ranger)
-            {
-                var bow = Parts.Box(_heroBody, .08f, .9f, .08f, 0x8c6a3f, .35f, .8f, .2f);
-                Parts.Rotate(bow, 0, 0, .3f);
-            }
-            else
-            {
-                var blade = Parts.Box(_heroBody, .07f, 1.1f, .07f, def.Id == HeroId.Duelist ? 0xd9e6ec : 0x7d8a94, .38f, .85f, .15f);
-                Parts.Rotate(blade, .4f, 0, 0);
-            }
-            _heroModel = def.Id;
-        }
-
-        public void Render(Kingdom sim, bool showHeroRange, double heroRange)
-        {
-            var infantry = sim.Infantry;
-            for (int i = 0; i < _soldiers.Length; i++)
-            {
-                var a = infantry.Soldiers[i];
-                bool on = a.BarracksId != 0 && a.Hp > 0;
-                var t = _soldiers[i];
-                if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on);
-                if (!on) continue;
-                t.position = Coords.World(a.X, a.Z);
-                t.rotation = Quaternion.Euler(0, Coords.Yaw(a.Facing), 0);
-                double age = sim.Time - a.LastAttack;
-                float lunge = age >= 0 && age < .3 ? Mathf.Sin((float)(age / .3 * Mathf.PI)) * .15f : 0;
-                t.localScale = Vector3.one * (1 + lunge);
-            }
-
-            var hero = sim.Hero;
-            bool alive = hero.Enabled && hero.Hp > 0;
-            if (_hero.gameObject.activeSelf != alive) _hero.gameObject.SetActive(alive);
-            if (alive)
-            {
-                if (_heroModel != hero.Id) BuildHero(hero.Def);
-                _hero.position = Coords.World(hero.X, hero.Z);
-                _hero.rotation = Quaternion.Euler(0, Coords.Yaw(hero.Facing), 0);
-                float giant = hero.Id == HeroId.Guardian && hero.RTime > 0 ? 1.35f : 1;
-                _hero.localScale = Vector3.one * giant;
-            }
-
-            bool zone = hero.Zone.Remaining > 0;
-            if (_zone.activeSelf != zone) _zone.SetActive(zone);
-            if (zone)
-            {
-                float r = (float)(GameConfig.Hero.E.Radius * GameConfig.CellSize);
-                _zone.transform.position = Coords.World(hero.Zone.X, hero.Zone.Z, .05f);
-                _zone.transform.localScale = new Vector3(r, 1, r);
-            }
-
-            bool range = showHeroRange && alive && heroRange > 0;
-            if (_heroRange.activeSelf != range) _heroRange.SetActive(range);
-            if (range)
-            {
-                float r = (float)(heroRange * GameConfig.CellSize);
-                _heroRange.transform.position = Coords.World(hero.X, hero.Z, .07f);
-                _heroRange.transform.localScale = new Vector3(r, 1, r);
-            }
-        }
-    }
+ public sealed class ActorRenderer
+ {
+  private sealed class View { public Transform Root, Left, Right, Sword, Health, Back; public MeshRenderer Body, Helmet; public LineRenderer Path; }
+  private readonly View[] _soldiers=new View[GameConfig.Infantry.Capacity];
+  private readonly HeroView _hero;
+  private readonly MaterialPropertyBlock _color=new MaterialPropertyBlock();
+  public ActorRenderer(Transform root)
+  {
+   _hero=new HeroView(root);
+   for(int i=0;i<_soldiers.Length;i++){
+    var v=new View {Root=new GameObject("Soldier "+i).transform};v.Root.SetParent(root,false);
+    v.Body=Parts.Box(v.Root,.29f,.4f,.23f,0x526f68,0,.4f,0).GetComponent<MeshRenderer>();
+    Parts.Mesh(v.Root,MeshFactory.Icosahedron(.17f),Palette.Solid(0xd8c2a0),0,.74f,0);
+    v.Helmet=Parts.Cyl(v.Root,.19f,.2f,.14f,0x8b7350,0,.86f,0,6).GetComponent<MeshRenderer>();
+    v.Left=Parts.Box(v.Root,.1f,.24f,.12f,0x465344,-.09f,.12f,0).transform;v.Right=Parts.Box(v.Root,.1f,.24f,.12f,0x465344,.09f,.12f,0).transform;
+    v.Sword=Parts.Box(v.Root,.055f,.65f,.055f,0xdce3d5,.24f,.53f,0).transform;Parts.Box(v.Root,.25f,.32f,.07f,0x6b8b6d,-.23f,.46f,.15f);
+    v.Back=Parts.Mesh(root,MeshFactory.Plane(.65f,.075f),FxMaterials.Create(FxBlend.OverlayAlpha,Palette.ToColor(0x354634)),0,0,0,false).transform;
+    v.Health=Parts.Mesh(root,MeshFactory.Plane(.62f,.05f),FxMaterials.Create(FxBlend.OverlayAlpha,Palette.ToColor(0xa3df86)),0,0,0,false).transform;
+    v.Path=new GameObject("Squad route "+i).AddComponent<LineRenderer>();v.Path.transform.SetParent(root,false);v.Path.sharedMaterial=FxMaterials.Get(FxBlend.Alpha);v.Path.startColor=v.Path.endColor=Palette.ToColor(0xffedab,.7f);v.Path.widthMultiplier=.025f;v.Path.positionCount=0;_soldiers[i]=v;
+   }
+  }
+  public void Render(Kingdom s,Camera camera,float dt,bool heroTargeting,double heroRange)
+  {
+   _hero.Render(s,camera,dt,heroTargeting,heroRange);
+   for(int i=0;i<_soldiers.Length;i++){
+    var a=s.Infantry.Soldiers[i];var v=_soldiers[i];bool dead=a.Hp<=0;double age=s.Time-a.DeathAt;var b=s.ById(a.BarracksId);bool on=b!=null&&(!dead||age<=.8);
+    v.Root.gameObject.SetActive(on);bool health=on&&!dead&&(a.Hp<a.MaxHp||s.Time-a.LastHit<2);v.Health.gameObject.SetActive(health);v.Back.gameObject.SetActive(health);v.Path.positionCount=0;if(!on)continue;
+    float phase=(float)s.Time*13+i,bob=a.Moving?Mathf.Abs(Mathf.Sin(phase))*.045f:0;double strike=s.Time-a.LastAttack;float swing=strike>=0&&strike<.4?Mathf.Sin((float)strike/.4f*Mathf.PI):0;bool hit=s.Time-a.LastHit<.18;
+    v.Root.position=Coords.World(a.X,a.Z,.35f+bob-(dead?Mathf.Min(.3f,(float)age*.4f):0));v.Root.rotation=Quaternion.Euler(dead?-Mathf.Min(90,(float)age*5*Mathf.Rad2Deg):hit?-8.6f:0,Coords.Yaw(a.Facing),0);v.Root.localScale=Vector3.one*(dead?Mathf.Max(.1f,1-(float)age*.6f):1);
+    float step=a.Moving?Mathf.Sin(phase)*.55f*Mathf.Rad2Deg:0;v.Left.localRotation=Quaternion.Euler(-step,0,0);v.Right.localRotation=Quaternion.Euler(step,0,0);v.Sword.localPosition=Coords.Local(.24f,.53f-swing*.09f,swing*.28f);v.Sword.localRotation=Quaternion.Euler(swing*1.4f*Mathf.Rad2Deg,0,0);
+    _color.SetColor("_BaseColor",Palette.ToColor(hit?0xffe5c1:BuildingModels.UpgradeColor(b.Level)));v.Helmet.SetPropertyBlock(_color);_color.SetColor("_BaseColor",Palette.ToColor(hit?0xffe5c1:0x526f68));v.Body.SetPropertyBlock(_color);
+    if(health){var pos=Coords.World(a.X,a.Z,1.58f);var rot=camera.transform.rotation*Quaternion.Euler(90,0,0);v.Back.SetPositionAndRotation(pos,rot);v.Health.SetPositionAndRotation(pos-camera.transform.forward*.01f,rot);v.Health.localScale=new Vector3((float)(a.Hp/a.MaxHp),1,1);}
+    bool first=true;for(int j=0;j<i;j++)if(s.Infantry.Soldiers[j].BarracksId==a.BarracksId&&s.Infantry.Soldiers[j].Hp>0){first=false;break;}
+    if(!dead&&first&&s.Time<s.Infantry.PathUntil){int cell=JsMath.RoundToInt(a.Z)*GameConfig.Size+JsMath.RoundToInt(a.X),count=0;var field=s.Infantry.Field;v.Path.positionCount=GameConfig.Size*GameConfig.Size;for(int n=0;n<GameConfig.Size*GameConfig.Size;n++){v.Path.SetPosition(count++,Coords.World(cell%GameConfig.Size,cell/GameConfig.Size,.06f));if(field[cell]<=0)break;int next=cell,x=cell%GameConfig.Size,z=cell/GameConfig.Size;Check(x+1,z);Check(x-1,z);Check(x,z+1);Check(x,z-1);if(next==cell)break;cell=next;void Check(int nx,int nz){if(nx<0||nz<0||nx>=GameConfig.Size||nz>=GameConfig.Size)return;int k=nz*GameConfig.Size+nx;if(field[k]>=0&&field[k]<field[next])next=k;}}v.Path.positionCount=count;}
+   }
+  }
+ }
 }

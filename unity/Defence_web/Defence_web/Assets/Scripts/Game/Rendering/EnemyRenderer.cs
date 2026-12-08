@@ -22,6 +22,10 @@ namespace DefenceWeb.Game.Rendering
         private readonly Mesh _hat = MeshFactory.Cone(.26f, .3f, 5);
         private readonly Mesh _weapon = MeshFactory.Box(.055f, .76f, .055f);
         private readonly Mesh _hammer = MeshFactory.Box(.5f, .28f, .3f);
+        private readonly Mesh _armor = MeshFactory.Box(.62f,.19f,.32f);
+        private readonly Mesh _horn = MeshFactory.Cone(.095f,.42f,4);
+        private readonly Matrix4x4[] _armorMatrices=new Matrix4x4[GameConfig.Capacity], _hornMatrices=new Matrix4x4[GameConfig.Capacity*2];
+        private readonly RenderParams[] _armorParams=new RenderParams[4],_hornParams=new RenderParams[4];
 
         private readonly Matrix4x4[][] _bodies = new Matrix4x4[(int)BodyColor.Count][];
         private readonly int[] _bodyCounts = new int[(int)BodyColor.Count];
@@ -55,6 +59,8 @@ namespace DefenceWeb.Game.Rendering
             _weaponParams = Params(0x74664f, false);
             _hammerParams = Params(0x48565c, false);
             for (int t = 0; t < TierArmor.Length; t++) _hatParams[t] = Params(TierArmor[t], false);
+            int[] trims={0xc8d0c7,0xe2b16d,0xb8c9d8,0xf1c75c};
+            for(int t=0;t<4;t++){_armorParams[t]=Params(TierArmor[t],false);_hornParams[t]=Params(trims[t],false);}
         }
 
         /// <summary>웹 growth-style.js enemyTier: 5웨이브마다 장비 등급이 오른다.</summary>
@@ -65,6 +71,7 @@ namespace DefenceWeb.Game.Rendering
             var u = sim.Units;
             for (int c = 0; c < _bodyCounts.Length; c++) _bodyCounts[c] = 0;
             int count = 0, hammers = 0;
+            int tier=EnemyTier(sim.Wave),armor=0,horns=0;
             double time = sim.Time;
             for (int i = 0; i < GameConfig.Capacity; i++)
             {
@@ -79,7 +86,7 @@ namespace DefenceWeb.Game.Rendering
                 float sin = Mathf.Sin(facing), cos = Mathf.Cos(facing);
                 float px = Coords.WorldX(u.X[i]) + sin * strike * .13f;
                 float pz = Coords.WorldZ(u.Z[i]) - cos * strike * .13f;
-                bool hit = time - u.LastHit[i] < .12 && u.LastHit[i] >= 0;
+                bool hit = u.LastHit[i] >= 0 && Presentation.CombatTiming.HitStrength(time, u.LastHit[i]) > 1 / 3.0;
                 var yaw = Quaternion.Euler(-(strike * .25f) * Mathf.Rad2Deg, Coords.Yaw(facing), (attacking ? 0 : Mathf.Sin((float)phase) * .04f) * Mathf.Rad2Deg);
 
                 var color = hit ? BodyColor.Hit : boss ? BodyColor.Boss : u.Slow[i] > 0 ? BodyColor.Slow : siege ? BodyColor.Siege
@@ -102,6 +109,7 @@ namespace DefenceWeb.Game.Rendering
                     _hammers[hammers++] = Matrix4x4.TRS(hammerPos, yaw, hammerScale);
                 }
                 count++;
+                if(tier>0){_armorMatrices[armor++]=Matrix4x4.TRS(new Vector3(px,(.77f+bob)*scale,pz),Quaternion.Euler(0,Coords.Yaw(facing),0),uniform);int n=tier==3?2:tier==2?1:0;for(int j=0;j<n;j++){float side=n==1?0:j==1?1:-1;_hornMatrices[horns++]=Matrix4x4.TRS(new Vector3(px+cos*side*.22f*scale,(1.38f+bob)*scale,pz+sin*side*.22f*scale),Quaternion.Euler(0,Coords.Yaw(facing),-side*.35f*Mathf.Rad2Deg),uniform);}}
             }
             LastCount = count;
             for (int c = 0; c < _bodyCounts.Length; c++) Draw(_bodyParams[c], _body, _bodies[c], _bodyCounts[c]);
@@ -109,6 +117,7 @@ namespace DefenceWeb.Game.Rendering
             Draw(_hatParams[EnemyTier(sim.Wave)], _hat, _hats, count);
             Draw(_weaponParams, _weapon, _weapons, count);
             Draw(_hammerParams, _hammer, _hammers, hammers);
+            Draw(_armorParams[tier],_armor,_armorMatrices,armor);Draw(_hornParams[tier],_horn,_hornMatrices,horns);
         }
 
         private static void Draw(RenderParams rp, Mesh mesh, Matrix4x4[] matrices, int count)

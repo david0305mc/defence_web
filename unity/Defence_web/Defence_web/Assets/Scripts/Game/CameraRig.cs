@@ -18,6 +18,7 @@ namespace DefenceWeb.Game
         public readonly Camera Camera;
         public Vector3 Focus;
         public float Zoom = 1;
+        private int _width,_height;
 
         public CameraRig(Camera camera)
         {
@@ -33,12 +34,15 @@ namespace DefenceWeb.Game
         /// <summary>화면 비율에 따라 웹과 같은 시야 크기를 쓴다.</summary>
         public void Apply()
         {
+            _width=Screen.width;_height=Screen.height;
             float aspect = Screen.width / (float)Mathf.Max(1, Screen.height);
             float frustum = aspect < .8f ? 25 : aspect > 1.6f ? 23 : 25;
             Camera.orthographicSize = frustum / Zoom;
             Camera.transform.position = Focus + Offset;
             Camera.transform.LookAt(Focus);
         }
+        public void ApplyIfResized(){if(_width!=Screen.width||_height!=Screen.height)Apply();}
+        public void Intro(float progress){float t=progress*progress*(3-2*progress),angle=Mathf.Lerp(.96f,.723f,t),distance=Mathf.Lerp(59,45.34f,t);Camera.orthographicSize=Mathf.Lerp(21,Screen.width/(float)Mathf.Max(1,Screen.height)>1.6f?23:25,t);var focus=Vector3.Lerp(new Vector3(-4,0,3),Vector3.zero,t);Camera.transform.position=focus+new Vector3(Mathf.Sin(angle)*distance,Mathf.Lerp(30,37,t),-Mathf.Cos(angle)*distance);Camera.transform.LookAt(focus);}
 
         public void SetZoom(float zoom)
         {
@@ -70,12 +74,17 @@ namespace DefenceWeb.Game
             Apply();
         }
 
-        public void LookAtCell(double x, double z)
+        public void LookAtCell(double x, double z, bool abovePanel = false)
         {
             Focus = Coords.World(x, z);
             Focus.x = Mathf.Clamp(Focus.x, -FocusLimit, FocusLimit);
             Focus.z = Mathf.Clamp(Focus.z, -FocusLimit, FocusLimit);
             Apply();
+            if (abovePanel)
+            {
+                // Leave the hero in the visible ground above the bottom command panel.
+                Pan(new Vector2(Screen.width*.5f,Screen.height*.5f),new Vector2(Screen.width*.5f,Screen.height*.68f));
+            }
         }
 
         public void Recenter()
