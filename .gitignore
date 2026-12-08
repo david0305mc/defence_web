@@ -2,3 +2,4 @@
 node_modules/
 .sites-runtime/
 *.log
+AGENTS.local.md
