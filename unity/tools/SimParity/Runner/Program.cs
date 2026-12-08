@@ -19,6 +19,7 @@ namespace DefenceWeb.SimParity
         {
             string mode = args.Length > 0 ? args[0] : "scenarios";
             if (mode == "tests") return MiniTestRunner.Run(args.Skip(1).FirstOrDefault());
+            if (mode == "bench") return TickBench();
             string here = AppContext.BaseDirectory;
             string root = FindToolRoot(here);
             string scenarioFile = args.Length > 1 ? args[1] : Path.Combine(root, "scenarios.json");
@@ -34,6 +35,28 @@ namespace DefenceWeb.SimParity
             }
             File.WriteAllText(outFile, results.ToJsonString());
             Console.WriteLine($"C#: {results.Count} scenarios, {snapshots} snapshots -> {outFile}");
+            return 0;
+        }
+
+        /// <summary>렌더링 없이 시뮬레이션 Tick 시간만 잰다(웹 benchmark의 지속 부하 전투).</summary>
+        private static int TickBench()
+        {
+            foreach (int target in new[] { 500, 1000, 2000 })
+            {
+                var fixture = new BattleFixture(BattleFixture.Scenario.Splash, BattleFixture.DefaultSeed, target);
+                for (int i = 0; i < 60; i++) fixture.Tick();
+                var samples = new List<double>();
+                var watch = new System.Diagnostics.Stopwatch();
+                for (int i = 0; i < 600; i++)
+                {
+                    watch.Restart();
+                    fixture.Tick();
+                    watch.Stop();
+                    samples.Add(watch.Elapsed.TotalMilliseconds);
+                }
+                samples.Sort();
+                Console.WriteLine($"적 {target}: Tick p50 {samples[299]:0.000}ms · p95 {samples[569]:0.000}ms · max {samples[599]:0.000}ms (예산 33.3ms)");
+            }
             return 0;
         }
 
@@ -225,8 +248,12 @@ namespace DefenceWeb.SimParity
                         break;
                     }
                     case "roundtrip":
-                        s = new Kingdom(s.Serialize().Clone(), options);
+                    {
+                        string raw = DefenceWeb.Persistence.SaveCodec.ToJson(s.Serialize());
+                        log.Add(Arr(op, raw));
+                        s = new Kingdom(DefenceWeb.Persistence.SaveCodec.FromJson(raw), options);
                         break;
+                    }
                     case "ticks": for (int n = 0; n < I(1); n++) Step(null); break;
                     case "play": for (int n = 0; n < I(1); n++) Step("now"); break;
                     case "playAuto": for (int n = 0; n < I(1); n++) Step("auto"); break;

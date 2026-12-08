@@ -87,8 +87,9 @@ function run(scenario) {
         record(cmd, s.heroSkill(key, p)); break;
       }
       case 'roundtrip': {
-        const save = JSON.parse(JSON.stringify(s.serialize()));
-        s = new Kingdom(save, {random, heroEnabled: scenario.hero}); break;
+        const raw = JSON.stringify(s.serialize());
+        out.log.push([op, raw]);
+        s = new Kingdom(JSON.parse(raw), {random, heroEnabled: scenario.hero}); break;
       }
       case 'ticks': for (let n = 0; n < a[0]; n++) step(false); break;
       case 'play': for (let n = 0; n < a[0]; n++) step('now'); break;

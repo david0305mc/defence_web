@@ -3,6 +3,7 @@
     "rootNamespace": "DefenceWeb.Tests",
     "references": [
         "DefenceWeb.Simulation",
+        "DefenceWeb.Persistence",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

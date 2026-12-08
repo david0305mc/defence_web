@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../Defence_web/Defence_web/Assets/Scripts/Simulation/**/*.cs" Link="Simulation/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../../Defence_web/Defence_web/Assets/Scripts/Persistence/**/*.cs" Link="Persistence/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../../Defence_web/Defence_web/Assets/Tests/EditMode/**/*.cs" Link="Tests/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

@@ -87,6 +87,8 @@ namespace DefenceWeb.Simulation
         public bool? auto;
         public bool? battleInterrupted;
         public SaveResult pendingResult;
+        /// <summary>저장소 초기화 기록과 맞추는 표식. 시뮬레이션은 읽지 않는다(웹 save-store.js).</summary>
+        public string resetRevision;
 
         public SaveData Clone()
         {

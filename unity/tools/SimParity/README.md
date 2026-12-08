@@ -11,6 +11,7 @@ node run-js.mjs                                   # 웹 원본 실행 → out-js
 dotnet run --project Runner -- scenarios          # C# 포팅 실행 → out-cs.json
 node compare.mjs                                  # 처음 달라지는 값 보고
 dotnet run --project Runner -- tests              # EditMode 테스트를 NUnit 없이 실행
+dotnet run --project Runner -c Release -- bench   # 시뮬레이션 Tick 시간(렌더링 제외)
 ```
 
 - `scenarios.json`의 각 시나리오는 같은 시드·같은 명령으로 두 구현을 돌리고, `snapshotEvery` Tick마다 상태(자원·건물·영웅·보병·모든 적)를 비교한다.
@@ -31,4 +32,4 @@ dotnet run --project Runner -- tests              # EditMode 테스트를 NUnit 
 | `startWave` · `ticks n` | 웨이브 시작·Tick 진행 |
 | `play n` | 결과 후 즉시 다음 웨이브 시작하며 진행 |
 | `playAuto n` | 준비 시간을 지키며 진행(보스·수동 웨이브만 즉시 시작) |
-| `roundtrip` | 저장 후 다시 불러오기 |
+| `roundtrip` | 저장 JSON으로 썼다가 다시 불러오기(JSON 글자도 비교) |

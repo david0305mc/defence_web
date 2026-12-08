@@ -1,0 +1,19 @@
+{
+    "name": "DefenceWeb.Game",
+    "rootNamespace": "DefenceWeb.Game",
+    "references": [
+        "DefenceWeb.Simulation",
+        "DefenceWeb.Persistence",
+        "Unity.InputSystem",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
