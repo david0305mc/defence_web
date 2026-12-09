@@ -100,3 +100,12 @@ SampleScene에서 Play를 누르면 `KingdomRunner`가 자동 생성된다. 10�
 - GPU 인스턴싱 변형은 Keep All로 보존한다. Lit/Emission 재질을 Resources에 포함하고, 반투명 표현은 전용 InstancedColor 셰이더로 통일했다. 실행 중만 생성되는 재질의 변형이 빌드에서 사라지는 문제를 방지한다. 근거: [Unity Graphics 설정](https://docs.unity.com/en-us/engine/6000.3/manual/unity-editor/editor-settings-reference/comp-manager-group/class-graphics-settings).
 - 연결된 Android 기기가 없어 **실제 모바일 FPS·터치·노치·OS 앱 복귀는 미검증**이다. 앱 콜백 자동 검사와 PC 재실행 검증을 실기기 검증으로 간주하지 않는다. Android/iOS 설치 빌드도 이번에는 생성하지 않았다.
 - 웹 소스·패키지·사이트 접근 정책은 변경하지 않았다. Unity Windows 실행 파일은 웹 테스트 사이트에 배포하는 산출물이 아니므로 기존 웹 사이트를 교체하지 않았다.
+
+## 2026-12-09 로컬 설정 5개 검토
+
+- `Assets/Settings/DefaultVolumeProfile.asset`: 설치된 URP에 맞는 기본값(`worldOffset = 0`, Bloom `filter = 0`)과 누락된 Outline/OasisFog 스크립트의 활성 참조 제거를 반영했다. 활성 볼륨 컴포넌트 19개의 파일 ID와 스크립트 GUID가 모두 연결됨을 검사했다.
+- `ProjectSettings/ProjectSettings.asset`: Standalone 정적 배칭 활성화·동적 배칭 비활성화를 명시했다. 이 설정만으로 성능 향상을 주장하지 않는다.
+- `Assets/Settings/PC_RPAsset.asset`의 변경은 URP `ShaderBuildPreprocessor`가 빌드 대상과 기능에서 다시 계산하는 `m_Prefilter*` 값이므로 기존 상태로 복원했다.
+- `Assets/Settings/UniversalRenderPipelineGlobalSettings.asset`의 `m_RuntimeSettings` 목록은 Core RP `RenderPipelineGraphicsSettingsContainer`가 빌드 때 생성하고 에디터 역직렬화 때 비우는 값이므로 기존 상태로 복원했다.
+- `ProjectSettings/UnityConnectSettings.asset`의 Services 활성화는 현재 로컬 게임에 필요하지 않아 비활성 상태를 유지했다. 원본 5개와 차이 파일은 Git 제외 경로 `.sites-runtime/settings-review-20261209/`에 보존했다.
+- 참조·기본값·배칭·복원 상태 검사와 `git diff --check`를 통과했다. 반영한 두 설정은 앞선 Windows 빌드·플레이 검증 당시와 동일하다. 이번 설정 검토에서는 Unity 빌드·플레이 테스트를 다시 실행하지 않았으며, 웹 소스와 배포에는 변경이 없다.
