@@ -66,10 +66,10 @@ namespace DefenceWeb.Game.Input
             var change = _gestures.Move(id, p);
             if (change.Type == TouchGesture.Kind.Pinch)
             {
-                _rig.ZoomAt(change.From, change.Ratio);
-                _rig.Pan(change.From, change.To);
+                _rig.ZoomAt(change.From, _rig.Settings.PinchRatio(change.Ratio));
+                _rig.PanInput(change.From, change.To);
             }
-            else if (change.Type == TouchGesture.Kind.Pan) _rig.Pan(change.From, change.To);
+            else if (change.Type == TouchGesture.Kind.Pan) _rig.PanInput(change.From, change.To);
         }
 
         private void Up(int id, Vector2 p, bool cancel, bool touch)
@@ -81,6 +81,7 @@ namespace DefenceWeb.Game.Input
         public void Update()
         {
             if (!Enabled) return;
+            _gestures.Threshold = _rig.Settings.TapPixels(Screen.width, Screen.height);
 #if ENABLE_INPUT_SYSTEM
             bool anyTouch = false;
             foreach (var t in ETouch.activeTouches)
@@ -104,7 +105,7 @@ namespace DefenceWeb.Game.Input
             if (mouse.leftButton.wasReleasedThisFrame) Up(MouseId, position, false, false);
             if (!mouse.leftButton.isPressed && !OverUi(position)) _controller.Hover(position);
             float scroll = mouse.scroll.ReadValue().y;
-            if (scroll != 0 && !OverUi(position)) _rig.ZoomAt(position, Mathf.Exp(scroll / 120f * .12f));
+            if (scroll != 0 && !OverUi(position)) _rig.ZoomAt(position, _rig.Settings.WheelRatio(scroll / 120f));
             if (mouse.rightButton.wasPressedThisFrame && !OverUi(position)) _controller.SecondaryTap(position);
             var keyboard = Keyboard.current;
             if (keyboard != null) _controller.Keys(keyboard);
@@ -127,7 +128,7 @@ namespace DefenceWeb.Game.Input
             if (UnityEngine.Input.GetMouseButtonUp(0)) Up(MouseId, position, false, false);
             if (!UnityEngine.Input.GetMouseButton(0) && !OverUi(position)) _controller.Hover(position);
             float scroll = UnityEngine.Input.mouseScrollDelta.y;
-            if (scroll != 0 && !OverUi(position)) _rig.ZoomAt(position, Mathf.Exp(scroll * .12f));
+            if (scroll != 0 && !OverUi(position)) _rig.ZoomAt(position, _rig.Settings.WheelRatio(scroll));
             if (UnityEngine.Input.GetMouseButtonDown(1) && !OverUi(position)) _controller.SecondaryTap(position);
 #endif
         }

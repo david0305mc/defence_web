@@ -21,6 +21,10 @@ namespace DefenceWeb.Game
         private const int MaxTicksPerFrame = 5;
         private const float AutosaveSeconds = 7;
 
+        [SerializeField] private CameraInputSettings _cameraSettings;
+        [SerializeField] private PresentationSettings _presentationSettings;
+        public PresentationSettings Presentation => _presentationSettings;
+
         /// <summary>false로 두면 자동 생성하지 않는다(다른 씬·테스트용).</summary>
         public static bool AutoBoot = true;
 
@@ -66,6 +70,12 @@ namespace DefenceWeb.Game
 
         private void Awake()
         {
+            _cameraSettings = _cameraSettings != null ? _cameraSettings : Resources.Load<CameraInputSettings>("DefenceWeb/CameraInputSettings");
+            _presentationSettings = _presentationSettings != null ? _presentationSettings : Resources.Load<PresentationSettings>("DefenceWeb/PresentationSettings");
+            if (_cameraSettings == null) _cameraSettings = ScriptableObject.CreateInstance<CameraInputSettings>();
+            if (_presentationSettings == null) _presentationSettings = ScriptableObject.CreateInstance<PresentationSettings>();
+            _cameraSettings.Validate(); _presentationSettings.Validate();
+            Flow.IntroSeconds = _presentationSettings.IntroSeconds;
             Application.targetFrameRate = 60;
             _damageNumbers=PlayerPrefs.GetInt("DefenceWeb.damageNumbers",1)==1;
             var camera = Camera.main;
@@ -74,16 +84,16 @@ namespace DefenceWeb.Game
                 camera = new GameObject("Main Camera").AddComponent<Camera>();
                 camera.tag = "MainCamera";
             }
-            Rig = new CameraRig(camera);
+            Rig = new CameraRig(camera, _cameraSettings);
             CameraRig.SetupLighting();
             EnsureEventSystem();
             if(camera.GetComponent<AudioListener>()==null)camera.gameObject.AddComponent<AudioListener>();
-            Audio = new GameAudio(transform);
+            Audio = new GameAudio(transform, _presentationSettings);
 
             World = new WorldView(transform);
             Enemies = new EnemyRenderer();
-            _actors = new ActorRenderer(transform);
-            _effects = new EffectsView(World);
+            _actors = new ActorRenderer(transform, _presentationSettings.Hero);
+            _effects = new EffectsView(World, _presentationSettings);
 
             _storage = new FileStorage(ValidationSaveDirectory());
             _store = new SaveStore(() => _storage, validate: save => new Kingdom(save.Clone(), Options()));
@@ -91,7 +101,7 @@ namespace DefenceWeb.Game
 
             Controller = new GameController(this);
             _input = new PointerInput(Rig, Controller);
-            _overlay = new CombatOverlay(transform);
+            _overlay = new CombatOverlay(transform, _presentationSettings);
             _hud = new Hud(this);
             Sim.Running = false;
         }
@@ -230,8 +240,9 @@ namespace DefenceWeb.Game
         private void Update()
         {
             float dt = Mathf.Min(MaxFrameDelta, Time.unscaledDeltaTime);
+            Flow.IntroSeconds = _presentationSettings.IntroSeconds;
             Flow.Advance(Time.unscaledDeltaTime);
-            if(!Flow.IntroComplete)Rig.Intro((float)(Flow.IntroElapsed/10));
+            if(!Flow.IntroComplete)Rig.Intro((float)Flow.IntroProgress);
             else Rig.ApplyIfResized();
             if (_benchmark != null && Flow.Available)
             {

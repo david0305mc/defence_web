@@ -20,6 +20,7 @@ namespace DefenceWeb.Game.Input
         }
 
         public const float TapSlop = 9;
+        public float Threshold { get; set; } = TapSlop;
 
         private readonly Dictionary<int, Vector2> _points = new Dictionary<int, Vector2>();
         private Vector2? _start;
@@ -59,7 +60,7 @@ namespace DefenceWeb.Game.Input
                 };
             }
             if (_points.Count != 1 || !_start.HasValue) return default;
-            if (Vector2.Distance(p, _start.Value) > TapSlop) _consumed = true;
+            if (Vector2.Distance(p, _start.Value) > Threshold) _consumed = true;
             return _consumed ? new Change { Type = Kind.Pan, From = old, To = p } : default;
         }
 
@@ -67,7 +68,7 @@ namespace DefenceWeb.Game.Input
         public bool Up(int id, Vector2 p, bool cancel = false)
         {
             if (!_points.ContainsKey(id)) return false;
-            bool tap = !cancel && !_consumed && _points.Count == 1 && _start.HasValue && Vector2.Distance(p, _start.Value) <= TapSlop;
+            bool tap = !cancel && !_consumed && _points.Count == 1 && _start.HasValue && Vector2.Distance(p, _start.Value) <= Threshold;
             _points.Remove(id);
             if (cancel) _consumed = true;
             if (_points.Count == 0) _start = null;

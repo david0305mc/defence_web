@@ -8,9 +8,9 @@ namespace DefenceWeb.Game.Rendering
   private readonly View[] _soldiers=new View[GameConfig.Infantry.Capacity];
   private readonly HeroView _hero;
   private readonly MaterialPropertyBlock _color=new MaterialPropertyBlock();
-  public ActorRenderer(Transform root)
+  public ActorRenderer(Transform root, DefenceWeb.Presentation.HeroMotionTuning settings = null)
   {
-   _hero=new HeroView(root);
+   _hero=new HeroView(root, settings);
    for(int i=0;i<_soldiers.Length;i++){
     var v=new View {Root=new GameObject("Soldier "+i).transform};v.Root.SetParent(root,false);
     v.Body=Parts.Box(v.Root,.29f,.4f,.23f,0x526f68,0,.4f,0).GetComponent<MeshRenderer>();

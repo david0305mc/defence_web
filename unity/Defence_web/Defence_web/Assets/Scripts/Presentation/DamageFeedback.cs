@@ -49,16 +49,19 @@ namespace DefenceWeb.Presentation
         public int PeakBars;
         public int PeakNumbers;
 
-        public DamageFeedback()
+        public readonly FeedbackTuning Settings;
+
+        public DamageFeedback(FeedbackTuning settings = null)
         {
+            Settings = settings ?? new FeedbackTuning(); Settings.Validate();
             for (int i = 0; i < Bars.Length; i++) Bars[i] = new Bar();
             for (int i = 0; i < Numbers.Length; i++) Numbers[i] = new Number();
         }
 
         /// <summary>남은 체력 앞을 따라가는 노란 꼬리 비율. 0.3초 동안 따라잡는다.</summary>
-        public static double TrailRatio(Bar bar, double now)
+        public static double TrailRatio(Bar bar, double now, double seconds = TrailSeconds)
         {
-            double t = Math.Max(0, Math.Min(1, (now - bar.HitAt) / TrailSeconds));
+            double t = Math.Max(0, Math.Min(1, (now - bar.HitAt) / seconds));
             return bar.Ratio + (bar.TrailFrom - bar.Ratio) * (1 - t);
         }
 
@@ -73,9 +76,9 @@ namespace DefenceWeb.Presentation
         {
             var u = sim.Units;
             foreach (var b in Bars)
-                if (b.Active && (u.Active[b.Id] == 0 || u.Generation[b.Id] != b.Generation || now - b.HitAt > BarSeconds)) b.Active = false;
+                if (b.Active && (u.Active[b.Id] == 0 || u.Generation[b.Id] != b.Generation || now - b.HitAt > Settings.BarSeconds)) b.Active = false;
             foreach (var n in Numbers)
-                if (n.Active && now - n.Born >= NumberSeconds) n.Active = false;
+                if (n.Active && now - n.Born >= Settings.NumberSeconds) n.Active = false;
 
             var feed = sim.DamageFeed;
             while (feed.TryDequeue(out var e))
@@ -93,7 +96,7 @@ namespace DefenceWeb.Presentation
                         if (!b.Active) free = b;
                         if (b.HitAt < oldest.HitAt) oldest = b;
                     }
-                    if (bar != null) bar.TrailFrom = TrailRatio(bar, now);
+                    if (bar != null) bar.TrailFrom = TrailRatio(bar, now, Settings.TrailSeconds);
                     else
                     {
                         bar = free ?? oldest;
@@ -111,7 +114,7 @@ namespace DefenceWeb.Presentation
                     Number number = null, free = null;
                     foreach (var n in Numbers)
                     {
-                        if (n.Active && n.Id == e.Id && n.Generation == e.Generation && e.Time - n.EventStart <= MergeSeconds && e.Time >= n.EventStart)
+                        if (n.Active && n.Id == e.Id && n.Generation == e.Generation && e.Time - n.EventStart <= Settings.MergeSeconds && e.Time >= n.EventStart)
                         {
                             number = n;
                             break;

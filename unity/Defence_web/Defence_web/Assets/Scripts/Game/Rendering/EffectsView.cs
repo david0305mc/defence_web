@@ -21,6 +21,7 @@ namespace DefenceWeb.Game.Rendering
             public Color Color;
         }
 
+        private readonly PresentationSettings _settings;
         private const int Capacity = 128;
         private readonly Fx[] _items = new Fx[Capacity];
         private readonly InstanceBatch _rings;
@@ -31,9 +32,10 @@ namespace DefenceWeb.Game.Rendering
         public readonly EnemyFx Enemy = new EnemyFx();
         private double _visualTime;
 
-        public EffectsView(WorldView world)
+        public EffectsView(WorldView world, PresentationSettings settings = null)
         {
             _world = world;
+            _settings = settings != null ? settings : ScriptableObject.CreateInstance<PresentationSettings>();
             _rings = new InstanceBatch(MeshFactory.Ring(.86f, 1, 32), FxMaterials.Get(FxBlend.Additive), Capacity);
             _spheres = new InstanceBatch(MeshFactory.Icosahedron(1), FxMaterials.Get(FxBlend.Additive), Capacity);
             _lines = new InstanceBatch(MeshFactory.Box(1, 1, 1), FxMaterials.Get(FxBlend.Additive), Capacity);
@@ -56,21 +58,21 @@ namespace DefenceWeb.Game.Rendering
                         break;
                     case SimEventType.Ruin:
                         Combat.Impact(at.x, at.z, 2.4f);
-                        Spawn(Kind.Burst, Coords.World(e.X, e.Z, .15f), default, 1.2f, .7f, 1.6f, 0x8a8270);
+                        Spawn(Kind.Burst, Coords.World(e.X, e.Z, .15f), default, 1.2f, _settings.RuinSeconds, 1.6f, 0x8a8270);
                         break;
                     case SimEventType.Meteor:
                         float r = (float)(GameConfig.Skills.Meteor.Radius * GameConfig.CellSize);
-                        Spawn(Kind.Meteor, Coords.World(e.X, e.Z, .15f), default, r, .9f, 0, 0xffb14a);
+                        Spawn(Kind.Meteor, Coords.World(e.X, e.Z, .15f), default, r, _settings.MeteorSeconds, 0, 0xffb14a);
                         break;
                     case SimEventType.Repair:
-                        Spawn(Kind.Repair, Coords.World(12, 12, .2f), default, .6f, 1.1f, 12, 0x9fe39a);
+                        Spawn(Kind.Repair, Coords.World(12, 12, .2f), default, .6f, _settings.RepairSeconds, 12, 0x9fe39a);
                         break;
                     case SimEventType.StoneImpact:
                         Combat.Impact(at.x, at.z, 1.1f);
                         break;
                     case SimEventType.Slam:
                         float slam = (float)(GameConfig.BossSlam.Radius * GameConfig.CellSize);
-                        Spawn(Kind.Burst, Coords.World(e.X, e.Z, .15f), default, slam, .5f, .35f, 0xe63d24);
+                        Spawn(Kind.Burst, Coords.World(e.X, e.Z, .15f), default, slam, _settings.SlamSeconds, .35f, 0xe63d24);
                         Combat.Impact(at.x, at.z, slam);
                         break;
                 }
@@ -91,11 +93,11 @@ namespace DefenceWeb.Game.Rendering
                     Combat.Arrow(from, target);
                     break;
                 case BuildingType.Frost:
-                    Spawn(Kind.Line, Coords.World(e.FromX, e.FromZ, 2.9f), target, .09f, .2f, 0, 0xbff5f3);
-                    if (splash > 0) Spawn(Kind.Burst, Coords.World(e.X, e.Z, .15f), default, splash, .4f, .25f, 0x9fe6e3);
+                    Spawn(Kind.Line, Coords.World(e.FromX, e.FromZ, 2.9f), target, .09f, _settings.FrostLineSeconds, 0, 0xbff5f3);
+                    if (splash > 0) Spawn(Kind.Burst, Coords.World(e.X, e.Z, .15f), default, splash, _settings.FrostBurstSeconds, .25f, 0x9fe6e3);
                     break;
                 default:
-                    Spawn(Kind.Line, Coords.World(e.FromX, e.FromZ, 1.2f), target, .06f, .14f, 0, 0xf1d38b);
+                    Spawn(Kind.Line, Coords.World(e.FromX, e.FromZ, 1.2f), target, .06f, _settings.SoldierLineSeconds, 0, 0xf1d38b);
                     break;
             }
         }

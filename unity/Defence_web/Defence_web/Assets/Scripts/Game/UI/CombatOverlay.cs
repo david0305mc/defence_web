@@ -12,7 +12,9 @@ namespace DefenceWeb.Game.UI
     /// </summary>
     public sealed class CombatOverlay
     {
-        private const float Scale = 1.3f;
+        private readonly PresentationSettings _settings;
+        private float Scale => _settings.OverlayScale;
+        private float _lastScale;
         private const int BuildingBarCapacity = 24;
         private const int WarningCapacity = 8;
         private const int BadgeCapacity = 32;
@@ -40,7 +42,7 @@ namespace DefenceWeb.Game.UI
             public Text Label;
         }
 
-        public readonly DamageFeedback Model = new DamageFeedback();
+        public readonly DamageFeedback Model;
         private readonly RectTransform _root;
         private readonly Canvas _canvas;
         private readonly BarView[] _bars = new BarView[DamageFeedback.BarCapacity];
@@ -57,8 +59,10 @@ namespace DefenceWeb.Game.UI
         public int DrawnBars { get; private set; }
         public int DrawnNumbers { get; private set; }
 
-        public CombatOverlay(Transform parent)
+        public CombatOverlay(Transform parent, PresentationSettings settings = null)
         {
+            _settings = settings != null ? settings : ScriptableObject.CreateInstance<PresentationSettings>();
+            Model = new DamageFeedback(_settings.Feedback);
             var go = new GameObject("CombatOverlay", typeof(RectTransform));
             go.transform.SetParent(parent, false);
             _canvas = go.AddComponent<Canvas>();
@@ -170,7 +174,10 @@ namespace DefenceWeb.Game.UI
         private void Resize()
         {
             var size = _root.rect.size;
-            if (Mathf.Approximately(size.x, _width) && Mathf.Approximately(size.y, _height)) return;
+            if (Mathf.Approximately(size.x, _width) && Mathf.Approximately(size.y, _height) && Mathf.Approximately(Scale, _lastScale)) return;
+            _lastScale = Scale;
+            foreach (var b in _buildingBars) b.Label.fontSize = (int)(12 * Scale);
+            foreach (var w in _warnings) w.Text.fontSize = (int)(14 * Scale);
             _width = size.x;
             _height = size.y;
             _columns = Mathf.CeilToInt(_width / (80 * Scale));
@@ -280,8 +287,8 @@ namespace DefenceWeb.Game.UI
                 float w = (b.Boss ? 56 : 32) * Scale, h = (b.Boss ? 6 : 4) * Scale;
                 view.Root.sizeDelta = new Vector2(w + 2, h + 2);
                 Place(view.Root, p);
-                view.Group.alpha = Mathf.Min(1, (float)((DamageFeedback.BarSeconds - (now - b.HitAt)) / .3));
-                view.Trail.sizeDelta = new Vector2(w * (float)DamageFeedback.TrailRatio(b, now), -2);
+                view.Group.alpha = Mathf.Min(1, (float)((Model.Settings.BarSeconds - (now - b.HitAt)) / .3));
+                view.Trail.sizeDelta = new Vector2(w * (float)DamageFeedback.TrailRatio(b, now, Model.Settings.TrailSeconds), -2);
                 view.Trail.anchoredPosition = new Vector2(1, 0);
                 view.Fill.sizeDelta = new Vector2(w * (float)b.Ratio, -2);
                 view.Fill.anchoredPosition = new Vector2(1, 0);
@@ -296,9 +303,9 @@ namespace DefenceWeb.Game.UI
                 bool placed = false;
                 if (n.Active && Project(camera, n.X, n.Z, n.Boss ? 3.6f : 1.95f, out var p))
                 {
-                    double t = (now - n.Born) / DamageFeedback.NumberSeconds;
+                    double t = (now - n.Born) / Model.Settings.NumberSeconds;
                     p.x = Mathf.Clamp(p.x, 32 * Scale, _width - 32 * Scale);
-                    p.y += (float)(24 * t) * Scale;
+                    p.y += (float)(_settings.DamageRise * t) * Scale;
                     for (int lane = 0; lane < 3; lane++, p.y += 28 * Scale)
                     {
                         if (p.y > _height - 12 * Scale) break;

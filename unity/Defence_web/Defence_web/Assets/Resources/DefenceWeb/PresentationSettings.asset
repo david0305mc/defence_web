@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98819ae4d46580141b7be33dda493632, type: 3}
+  m_Name: PresentationSettings
+  m_EditorClassIdentifier:
+  Hero:
+    RecoverySeconds: 0.18
+    TurnRadiansPerSecond: 7
+    MoveSharpness: 18
+    TurnSharpness: 14
+    WalkSharpness: 16
+    Scale: 1.45
+    GuardianScale: 1.5
+  Feedback:
+    BarSeconds: 2.5
+    TrailSeconds: 0.3
+    MergeSeconds: 0.16
+    NumberSeconds: 0.85
+  OverlayScale: 1.3
+  DamageRise: 24
+  RuinSeconds: 0.7
+  MeteorSeconds: 0.9
+  RepairSeconds: 1.1
+  SlamSeconds: 0.5
+  FrostLineSeconds: 0.2
+  FrostBurstSeconds: 0.4
+  SoldierLineSeconds: 0.14
+  DefaultMusicVolume: 0.35
+  CannonVolume: 0.55
+  EffectVolume: 0.45
+  CannonSoundInterval: 0.09
+  IntroSeconds: 10
+  MenuScrollSensitivity: 35

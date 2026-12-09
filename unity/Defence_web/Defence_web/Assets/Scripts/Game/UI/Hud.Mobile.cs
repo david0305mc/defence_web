@@ -17,6 +17,7 @@ namespace DefenceWeb.Game.UI
         private Rect _lastSafe;
         private CommandMode _lastMode;
         private bool _victoryShown;
+        private ScrollRect _menuScroll;
         public bool ModalOpen => _menu!=null&&_menu.activeSelf || !_runner.Flow.Started;
 
         private void SetupResponsive()
@@ -37,7 +38,7 @@ namespace DefenceWeb.Game.UI
             _menuTitle=MakeLabel("Title",_menuPanel,"",28,TextAnchor.MiddleLeft);_menuTitle.rectTransform.Anchor(new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(-22,-12),new Vector2(-80,52));
             var close=MakeButton("Close",_menuPanel,"닫기",CloseMenu,20);((RectTransform)close.transform).Anchor(new Vector2(1,1),new Vector2(1,1),new Vector2(1,1),new Vector2(-12,-12),new Vector2(72,52));
             var viewport=MakeImage("Viewport",_menuPanel,new Color(1,1,1,.01f)).rectTransform;viewport.anchorMin=Vector2.zero;viewport.anchorMax=Vector2.one;viewport.offsetMin=new Vector2(12,12);viewport.offsetMax=new Vector2(-12,-78);viewport.gameObject.AddComponent<RectMask2D>();
-            var scroll=viewport.gameObject.AddComponent<ScrollRect>();scroll.horizontal=false;scroll.viewport=viewport;scroll.movementType=ScrollRect.MovementType.Clamped;scroll.scrollSensitivity=35;
+            var scroll=viewport.gameObject.AddComponent<ScrollRect>();scroll.horizontal=false;scroll.viewport=viewport;scroll.movementType=ScrollRect.MovementType.Clamped;scroll.scrollSensitivity=_runner.Presentation.MenuScrollSensitivity;_menuScroll=scroll;
             _menuContent=Rect("Content",viewport);_menuContent.anchorMin=new Vector2(0,1);_menuContent.anchorMax=new Vector2(1,1);_menuContent.pivot=new Vector2(.5f,1);_menuContent.sizeDelta=Vector2.zero;Column(_menuContent,12);var fit=_menuContent.gameObject.AddComponent<ContentSizeFitter>();fit.verticalFit=ContentSizeFitter.FitMode.PreferredSize;scroll.content=_menuContent;_menu.SetActive(false);
             _intro=MakeImage("Introduction",_safe,new Color(.08f,.13f,.09f,.24f)).gameObject;Fill((RectTransform)_intro.transform,0);
             _introPanel=MakeImage("IntroCard",_intro.transform,Panel).rectTransform;Column(_introPanel,12);
@@ -87,7 +88,8 @@ namespace DefenceWeb.Game.UI
             _drawer.gameObject.SetActive(_buildOpen);_commands.gameObject.SetActive(_commandsOpen);
             if(_buildOpen||_commandsOpen)_selected.SetActive(false);
             var flow=_runner.Flow;_intro.SetActive(!flow.Started);
-            if(!flow.Started){_intro.transform.SetAsLastSibling();int shot=flow.IntroComplete?3:flow.Shot;if(shot!=_lastIntroShot){_lastIntroShot=shot;string[] titles={"숲 끝에서 시작된 작은 왕국","다가오는 침공에 맞서","이제, 당신의 왕국으로","작은 성에서, 당신의 왕국으로"};string[] copies={"고요한 변경에, 당신의 성이 깨어납니다.","성벽을 세우고 영웅과 함께 방어선을 지키세요.","짓고, 지키고, 다시 일어서는 이야기.","건설하고 방어하세요. 진행 상황은 이 기기에 저장됩니다.\n탭으로 선택 · 드래그로 이동 · 두 손가락 확대"};_introTitle.text=titles[shot];_introCopy.text=copies[shot];_introAction.SetText(shot==3?"나의 왕국 시작하기":"건너뛰기");if(shot==3)_runner.Rig.Recenter();}_introTimer.text=flow.IntroComplete?"VERDANT KEEP":$"{Math.Ceiling(10-flow.IntroElapsed)}초";}
+            _menuScroll.scrollSensitivity=_runner.Presentation.MenuScrollSensitivity;
+            if(!flow.Started){_intro.transform.SetAsLastSibling();int shot=flow.IntroComplete?3:flow.Shot;if(shot!=_lastIntroShot){_lastIntroShot=shot;string[] titles={"숲 끝에서 시작된 작은 왕국","다가오는 침공에 맞서","이제, 당신의 왕국으로","작은 성에서, 당신의 왕국으로"};string[] copies={"고요한 변경에, 당신의 성이 깨어납니다.","성벽을 세우고 영웅과 함께 방어선을 지키세요.","짓고, 지키고, 다시 일어서는 이야기.","건설하고 방어하세요. 진행 상황은 이 기기에 저장됩니다.\n탭으로 선택 · 드래그로 이동 · 두 손가락 확대"};_introTitle.text=titles[shot];_introCopy.text=copies[shot];_introAction.SetText(shot==3?"나의 왕국 시작하기":"건너뛰기");if(shot==3)_runner.Rig.Recenter();}_introTimer.text=flow.IntroComplete?"VERDANT KEEP":$"{Math.Ceiling(flow.IntroSeconds-flow.IntroElapsed)}초";}
             if(_runner.Sim.State==GameState.Result&&!_victoryShown){_victoryShown=true;if(_runner.Sim.Result.Win)_runner.Audio.Play(4);}if(_runner.Sim.State!=GameState.Result)_victoryShown=false;
         }
         private void OpenMenu(string title)

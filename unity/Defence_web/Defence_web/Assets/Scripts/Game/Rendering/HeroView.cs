@@ -8,7 +8,7 @@ namespace DefenceWeb.Game.Rendering
     /// <summary>Articulated web hero models; all combat state is read-only.</summary>
     public sealed class HeroView
     {
-        public readonly HeroPose Pose = new HeroPose();
+        public readonly HeroPose Pose;
         private readonly Transform _root;
         private readonly Transform[] _parts = new Transform[42], _lenses = new Transform[7], _horns = new Transform[2];
         private readonly MeshRenderer[] _renderers = new MeshRenderer[42];
@@ -21,8 +21,9 @@ namespace DefenceWeb.Game.Rendering
         private HeroPart[] _modelParts;
         private static readonly Matrix4x4 Reflect = Matrix4x4.Scale(new Vector3(1, 1, -1));
         public Vector3 BladeBase, BladeTip;
-        public HeroView(Transform parent)
+        public HeroView(Transform parent, HeroMotionTuning settings = null)
         {
+            Pose = new HeroPose(settings);
             _root = new GameObject("Articulated Hero").transform; _root.SetParent(parent, false);
             var cube = MeshFactory.HeroBody();
             for (int i=0;i<_parts.Length;i++) { var go=Parts.Mesh(_root,cube,Palette.Solid(0xffffff),0,0,0); _parts[i]=go.transform; _renderers[i]=go.GetComponent<MeshRenderer>(); }
@@ -47,8 +48,8 @@ namespace DefenceWeb.Game.Rendering
             bool dq=!dead&&!h.Marching&&h.Id==HeroId.Duelist&&qa>=0&&qa<HeroPose.DuelistQ,rq=!dead&&!h.Marching&&h.Id==HeroId.Ranger&&qa>=0&&qa<HeroPose.RangerQ,med=!dead&&h.Id==HeroId.Duelist&&h.WTime>0;
             float cast=!dead&&!h.Marching?Pulse(ea,.5):0,reload=!dead&&!h.Marching?Pulse(wa,.55):0,awaken=!dead&&!h.Marching?Pulse(ra,.7):0;
             double strike=time-h.LastAttack,windup=h.AttackWindup;float swing=0;
-            if(Pose.Attacking(h)) {if(strike<windup*.72)swing=(float)(-1.1*HeroPose.Smooth(strike/(windup*.72)));else if(strike<windup)swing=(float)(-1.1+2.4*HeroPose.Smooth((strike-windup*.72)/(windup*.28)));else swing=(float)(1.3*(1-HeroPose.Smooth((strike-windup)/HeroPose.Recovery)));}
-            if(h.Id==HeroId.Ranger)swing=-.12f+(Pose.Attacking(h)?.22f*Pulse(strike,windup+HeroPose.Recovery):0);
+            if(Pose.Attacking(h)) {if(strike<windup*.72)swing=(float)(-1.1*HeroPose.Smooth(strike/(windup*.72)));else if(strike<windup)swing=(float)(-1.1+2.4*HeroPose.Smooth((strike-windup*.72)/(windup*.28)));else swing=(float)(1.3*(1-HeroPose.Smooth((strike-windup)/Pose.Settings.RecoverySeconds)));}
+            if(h.Id==HeroId.Ranger)swing=-.12f+(Pose.Attacking(h)?.22f*Pulse(strike,windup+Pose.Settings.RecoverySeconds):0);
             if(h.Id==HeroId.Duelist&&cast>0)swing=-1.2f*cast;if(h.Id==HeroId.Guardian&&cast>0)swing=-.8f+1.8f*cast;
             swing-=.5f*awaken;
             if(!dead&&!h.Marching&&h.Id==HeroId.Ranger&&ea>=0&&ea<.4)swing=-.25f+.35f*Pulse(ea,.4);

@@ -8,6 +8,7 @@ namespace DefenceWeb.Game
     public sealed class GameAudio : IDisposable
     {
         private const int Rate=22050;
+        private readonly PresentationSettings _settings;
         private readonly AudioSource _music;
         private readonly AudioSource[] _voices=new AudioSource[4];
         private readonly AudioClip[] _effects=new AudioClip[5];
@@ -16,11 +17,12 @@ namespace DefenceWeb.Game
         private double _lastCannon=-100;
         public bool Enabled {get;private set;}
         public float Volume {get;private set;}=.35f;
-        public GameAudio(Transform parent)
+        public GameAudio(Transform parent, PresentationSettings settings = null)
         {
+            _settings=settings != null ? settings : ScriptableObject.CreateInstance<PresentationSettings>();
             _music=NewSource(parent,"Kingdom music");_music.loop=true;
             for(int i=0;i<_voices.Length;i++)_voices[i]=NewSource(parent,"Effect voice "+i);
-            Volume=Mathf.Clamp01(PlayerPrefs.GetFloat("DefenceWeb.musicVolume",.35f));
+            Volume=Mathf.Clamp01(PlayerPrefs.GetFloat("DefenceWeb.musicVolume",_settings.DefaultMusicVolume));
             Enabled=PlayerPrefs.GetInt("DefenceWeb.sound",0)==1;Sync();
         }
         private static AudioSource NewSource(Transform p,string name){var go=new GameObject(name);go.transform.SetParent(p,false);var s=go.AddComponent<AudioSource>();s.playOnAwake=false;s.spatialBlend=0;return s;}
@@ -41,9 +43,9 @@ namespace DefenceWeb.Game
         public void Play(int kind)
         {
             if(!Enabled||_suspended)return;
-            if(kind==0&&AudioSettings.dspTime-_lastCannon<.09)return;
+            if(kind==0&&AudioSettings.dspTime-_lastCannon<_settings.CannonSoundInterval)return;
             AudioSource voice=null;foreach(var v in _voices)if(!v.isPlaying){voice=v;break;}if(voice==null)return;
-            if(_effects[kind]==null)_effects[kind]=Effect(kind);voice.clip=_effects[kind];voice.volume=kind==0?.55f:.45f;voice.Play();if(kind==0)_lastCannon=AudioSettings.dspTime;
+            if(_effects[kind]==null)_effects[kind]=Effect(kind);voice.clip=_effects[kind];voice.volume=kind==0?_settings.CannonVolume:_settings.EffectVolume;voice.Play();if(kind==0)_lastCannon=AudioSettings.dspTime;
         }
         private static AudioClip Clip(string name,float[] samples){var c=AudioClip.Create(name,samples.Length,1,Rate,false);c.SetData(samples,0);return c;}
         private static AudioClip Effect(int kind)
