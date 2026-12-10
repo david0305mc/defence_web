@@ -60,7 +60,7 @@ export class Infantry {
       if(!this.targetValid(a))this.release(a);if(a.target<0)this.acquire(a);if(a.target<0){this.route(a,dt);continue;}
       const i=a.target,dist=Math.hypot(u.x[i]-a.x,u.z[i]-a.z);a.facing=Math.atan2(u.x[i]-a.x,u.z[i]-a.z);
       if(dist>K.reach){a.windup=0;this.move(a,u.x[i],u.z[i],dt);continue;}
-      if(a.windup>0){a.windup=Math.max(0,a.windup-dt);if(a.windup===0){const b=s.buildingLookup.get(a.barracksId);if(b)s.damageUnit(i,s.combatStats(b).damage/K.perBarracks);}}
+      if(a.windup>0){a.windup=Math.max(0,a.windup-dt);if(a.windup===0){const b=s.buildingLookup.get(a.barracksId);if(b)s.damageUnit(i,s.combatStats(b).damage/K.perBarracks,0,a.x,a.z);}}
       else if(a.cooldown<=0){const b=s.buildingLookup.get(a.barracksId);a.cooldown=s.combatStats(b).interval;a.windup=K.windup;a.lastAttack=s.time;}
     }
   }

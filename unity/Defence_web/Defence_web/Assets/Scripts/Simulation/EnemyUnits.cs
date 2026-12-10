@@ -25,6 +25,9 @@ namespace DefenceWeb.Simulation
         public readonly Float32Buffer Wither;
         public readonly Float32Buffer Stun;
 
+        public readonly byte[] Role;
+        public readonly Float32Buffer Charge, ChargeX, ChargeZ, HealX, HealZ;
+        public readonly double[] HealedAt;
         public readonly byte[] Siege;
         public readonly byte[] Attacking;
         public readonly byte[] Ranged;
@@ -57,6 +60,10 @@ namespace DefenceWeb.Simulation
             ScanCooldown = new Float32Buffer(capacity);
             Wither = new Float32Buffer(capacity);
             Stun = new Float32Buffer(capacity);
+            Role = new byte[capacity];
+            Charge=new Float32Buffer(capacity); ChargeX=new Float32Buffer(capacity); ChargeZ=new Float32Buffer(capacity);
+            HealX=new Float32Buffer(capacity); HealZ=new Float32Buffer(capacity); HealedAt=new double[capacity];
+            for(int i=0;i<capacity;i++) HealedAt[i]=-100;
             Siege = new byte[capacity];
             Attacking = new byte[capacity];
             Ranged = new byte[capacity];

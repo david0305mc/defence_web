@@ -268,7 +268,7 @@ namespace DefenceWeb.Game.UI
                         if (!Claim(_numberCells, _columns, _rows, p, 80, 32)) continue;
                         var w = _warnings[warnings++];
                         w.Text.gameObject.SetActive(true);
-                        w.Text.text = boss ? $"강타 {u.Cast[i]:0.0}초" : "투석 준비";
+                        w.Text.text = boss ? $"강타 {u.Cast[i]:0.0}초" : u.Role[i] == 1 ? "회복 시전" : u.Role[i] == 2 ? "돌진 준비" : "투석 준비";
                         w.Text.color = Palette(boss ? 0xa52013 : 0x86460d);
                         Place(w.Rect, p);
                     }

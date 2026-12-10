@@ -16,7 +16,7 @@ namespace DefenceWeb.Simulation
                 double distance = ddx * ddx + ddz * ddz;
                 double score;
                 if (priority == TargetPriority.Strongest) score = -u.Hp[i];
-                else if (priority == TargetPriority.Ranged) score = u.Ranged[i] != 0 ? 0 : 1;
+                else if (priority == TargetPriority.Ranged) score = u.Ranged[i] != 0 || u.Role[i] == 1 ? 0 : 1;
                 else if (priority == TargetPriority.Nearest) score = distance;
                 else
                 {
@@ -188,18 +188,18 @@ namespace DefenceWeb.Simulation
             Spawn(boss, siege, ranged, lane, WaveConfig.Fronts[0]);
 
         /// <summary>적 하나를 빈 슬롯에 만든다. 슬롯이 없으면 false.</summary>
-        public bool Spawn(bool boss, bool siege, bool ranged, double? lane, Front front)
+        public bool Spawn(bool boss, bool siege, bool ranged, double? lane, Front front, byte role = 0)
         {
             if (SpawnHook != null) return SpawnHook(boss, siege, ranged, lane, front);
-            return SpawnCore(boss, siege, ranged, lane, front);
+            return SpawnCore(boss, siege, ranged, lane, front, role);
         }
 
         /// <summary>테스트에서 출현을 가로채기 위한 훅. 원래 동작은 SpawnCore.</summary>
         public Func<bool, bool, bool, double?, Front, bool> SpawnHook;
 
-        public bool SpawnCore(bool boss, bool siege, bool ranged, double? lane, Front front)
+        public bool SpawnCore(bool boss, bool siege, bool ranged, double? lane, Front front, byte role = 0)
         {
-            if (Free.Count == 0) return false;
+            if (Free.Count == 0 || (role == 4 && _splitReserved + 2 > GameConfig.Capacity * 2)) return false;
             int i = Free[Free.Count - 1];
             Free.RemoveAt(Free.Count - 1);
             var u = Units;
@@ -234,6 +234,7 @@ namespace DefenceWeb.Simulation
             u.SlowFactor[i] = 1;
             u.Attack[i] = 0;
             u.Phase[i] = Random() * 6.28;
+            ConfigureRole(i, boss || siege || ranged ? (byte)0 : role);
             Alive++;
             return true;
         }
@@ -282,10 +283,11 @@ namespace DefenceWeb.Simulation
             }
         }
 
-        public void DamageUnit(int i, double damage, int sourceId = 0)
+        public void DamageUnit(int i, double damage, int sourceId = 0, double? sourceX = null, double? sourceZ = null)
         {
             var u = Units;
-            if (u.Active[i] == 0) return;
+            if (u.Active[i] == 0 || !JsMath.IsFinite(damage) || damage <= 0) return;
+            damage = ShieldDamage(i, damage, sourceId, sourceX, sourceZ);
             damage *= Hero?.DamageMultiplier(u.X[i], u.Z[i]) ?? 1;
             if (damage > 0)
             {
@@ -296,13 +298,14 @@ namespace DefenceWeb.Simulation
             if (u.Hp[i] > 0 && damage > 0 && sourceId != 0) Provoke(i, sourceId);
             if (u.Hp[i] <= 0)
             {
+                QueueSplit(i);
                 u.Active[i] = 0;
                 Free.Add(i);
                 Alive--;
                 Kills++;
                 WaveKills++;
                 double mult = u.Boss[i] != 0 ? 12 : u.Siege[i] != 0 ? GameConfig.SiegeMonster.GoldMultiplier : u.Ranged[i] != 0 ? GameConfig.RangedMonster.GoldMultiplier : 1;
-                Resources.Gold += GameConfig.Monster.Gold * mult;
+                Resources.Gold += u.Role[i] != 0 ? GameConfig.EnemyRoles[u.Role[i]].Gold : GameConfig.Monster.Gold * mult;
                 if (Events.Count < 100) Events.Add(new SimEvent { Type = SimEventType.Death, X = u.X[i], Z = u.Z[i], Boss = u.Boss[i] != 0 });
             }
         }
@@ -325,7 +328,7 @@ namespace DefenceWeb.Simulation
         {
             var u = Units;
             var b = Lookup(sourceId);
-            if (u.Active[i] == 0 || u.IsSpecial(i) || u.RetaliateTarget[i] != 0 || Time < u.RetaliateReadyAt[i] || b == null || b.Hp <= 0
+            if (u.Active[i] == 0 || u.IsSpecial(i) || u.Role[i] != 0 || u.RetaliateTarget[i] != 0 || Time < u.RetaliateReadyAt[i] || b == null || b.Hp <= 0
                 || !TowerRules.IsFusionTower(b.Type)
                 || BuildingDistanceSquared(b, u.X[i], u.Z[i]) > GameConfig.Retaliation.Radius * GameConfig.Retaliation.Radius)
                 return;
@@ -391,7 +394,7 @@ namespace DefenceWeb.Simulation
             while (SpawnTimer <= 0 && Spawned < WaveSpawns.Count)
             {
                 var entry = WaveSpawns[Spawned];
-                if (!Spawn(entry.Boss, entry.Siege, entry.Ranged, entry.Lane, entry.Front))
+                if (!Spawn(entry.Boss, entry.Siege, entry.Ranged, entry.Lane, entry.Front, entry.Role))
                 {
                     SpawnTimer = 0;
                     break;
@@ -407,8 +410,9 @@ namespace DefenceWeb.Simulation
             Hero.ReceiveAttacks();
             Infantry.ReceiveAttacks();
             TickTowers(dt);
+            FlushSplits();
             if (Keep.Hp <= 0) Finish(false);
-            else if (Spawned >= w.Count + (w.Boss ? 1 : 0) && Alive == 0 && PendingStones == 0) Finish(true);
+            else if (Spawned >= w.Count + (w.Boss ? 1 : 0) && Alive == 0 && PendingSplits == 0 && PendingStones == 0) Finish(true);
         }
 
         private void TickEnemies(double dt)
@@ -424,9 +428,11 @@ namespace DefenceWeb.Simulation
                 if (u.Stun[i] > 0)
                 {
                     u.Stun[i] = Math.Max(0, u.Stun[i] - dt);
+                    InterruptCharge(i);
                     continue;
                 }
-                if (Infantry.Blocks(i) || Hero.Blocks(i)) continue;
+                if (Infantry.Blocks(i) || Hero.Blocks(i)) { InterruptCharge(i); continue; }
+                if (TickEnemyRole(i, dt)) continue;
                 if ((u.Ranged[i] != 0 || u.Boss[i] != 0) && TickSpecial(i, dt)) continue;
                 int cx = Math.Max(0, Math.Min(N - 1, JsMath.RoundToInt(u.X[i])));
                 int cz = Math.Max(0, Math.Min(N - 1, JsMath.RoundToInt(u.Z[i])));
@@ -475,7 +481,7 @@ namespace DefenceWeb.Simulation
                 bool special = u.IsSpecial(i);
                 double baseSpeed = special ? GameConfig.SpecialMonsterBase.Speed : GameConfig.Monster.Speed;
                 double roleSpeed = u.Boss[i] != 0 ? .68 : u.Siege[i] != 0 ? GameConfig.SiegeMonster.SpeedMultiplier : u.Ranged[i] != 0 ? GameConfig.RangedMonster.SpeedMultiplier : 1;
-                double speed = baseSpeed * roleSpeed * Math.Min(u.Slow[i] > 0 ? u.SlowFactor[i] : 1, Hero.WitherFactor(u, i, true));
+                double speed = (u.Role[i] != 0 ? GameConfig.EnemyRoles[u.Role[i]].Speed : baseSpeed * roleSpeed) * Math.Min(u.Slow[i] > 0 ? u.SlowFactor[i] : 1, Hero.WitherFactor(u, i, true));
                 double step = Math.Min(length, speed * dt);
                 // 공유 경로가 파괴 직후 낡았더라도 이동 전에 점유를 확인한다.
                 double px = u.X[i] + dx / length * step, pz = u.Z[i] + dz / length * step;
@@ -591,6 +597,7 @@ namespace DefenceWeb.Simulation
                 foreach (var b in Buildings)
                     if (b.Type == BuildingType.Keep) b.Hp = b.MaxHp;
             }
+            _splitRead = _splitReserved = PendingSplits = 0;
             Array.Clear(Units.Active, 0, Units.Active.Length);
             foreach (var p in Stones) p.Active = false;
             PendingStones = 0;

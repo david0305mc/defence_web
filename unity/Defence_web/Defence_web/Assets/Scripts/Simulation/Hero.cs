@@ -727,7 +727,7 @@ namespace DefenceWeb.Simulation
                 double bonus = proc
                     ? Math.Min(h.Passive.MaxBonus, h.Passive.Flat + u.MaxHp[i] * h.Passive.HealthFraction) * (WTime > 0 ? h.W.BonusMultiplier : 1)
                     : 0;
-                s.DamageUnit(i, h.Damage + (RTime > 0 ? h.R.Bonus : 0) + bonus);
+                s.DamageUnit(i, h.Damage + (RTime > 0 ? h.R.Bonus : 0) + bonus, 0, X, Z);
                 RecordShot(i);
                 if (proc)
                 {
@@ -740,13 +740,13 @@ namespace DefenceWeb.Simulation
             }
             if (Id == HeroId.Duelist)
             {
-                s.DamageUnit(i, h.Damage + (ETime > 0 ? h.E.Bonus : 0));
+                s.DamageUnit(i, h.Damage + (ETime > 0 ? h.E.Bonus : 0), 0, X, Z);
                 return;
             }
             bool q = QReady > 0;
             double before = u.Hp[i];
-            bool elite = u.IsSpecial(i);
-            s.DamageUnit(i, h.Damage + (q ? h.Q.Bonus + Stacks : 0));
+            bool elite = u.IsSpecial(i) || u.Role[i] != 0;
+            s.DamageUnit(i, h.Damage + (q ? h.Q.Bonus + Stacks : 0), 0, X, Z);
             double actual = Math.Min(before, Math.Max(0, before - u.Hp[i]));
             Hp = Math.Min(MaxHp, Hp + actual * h.Lifesteal);
             if (q)
@@ -757,7 +757,7 @@ namespace DefenceWeb.Simulation
                 ImpactZ = u.Z[i];
                 if (u.Active[i] == 0)
                 {
-                    int gain = elite ? h.Q.EliteStacks : h.Q.NormalStacks;
+                    int gain = u.Role[i] == 5 ? 0 : elite ? h.Q.EliteStacks : h.Q.NormalStacks;
                     LastStackGain = Math.Min(gain, h.MaxStacks - Stacks);
                     Stacks += LastStackGain;
                     LastStackAt = s.Time;
@@ -821,13 +821,13 @@ namespace DefenceWeb.Simulation
                 int count = 1;
                 visual.Points[0] = u.X[i];
                 visual.Points[1] = u.Z[i];
-                s.DamageUnit(i, h.Q.Damage);
+                s.DamageUnit(i, h.Q.Damage, 0, X, Z);
                 s.Nearby(X, Z, h.Q.Radius, j =>
                 {
                     if (j == i || count >= h.Q.MaxTargets || !WalkField.ClearSegment(s, X, Z, u.X[j], u.Z[j])) return;
                     visual.Points[count * 2] = u.X[j];
                     visual.Points[count * 2 + 1] = u.Z[j];
-                    s.DamageUnit(j, h.Q.Damage);
+                    s.DamageUnit(j, h.Q.Damage, 0, X, Z);
                     count++;
                 });
                 visual.Count = count;
@@ -851,7 +851,7 @@ namespace DefenceWeb.Simulation
                 _revision = -1;
                 Facing = Math.Atan2(u.X[i] - X, u.Z[i] - Z);
                 RecordShot(i);
-                s.DamageUnit(i, h.Q.Damage);
+                s.DamageUnit(i, h.Q.Damage, 0, X, Z);
                 visual.EndX = X;
                 visual.EndZ = Z;
                 ImpactX = u.X[i];
@@ -866,7 +866,7 @@ namespace DefenceWeb.Simulation
             var u = s.Units;
             var e = Def.E;
             RecordShot(i);
-            s.DamageUnit(i, e.Damage);
+            s.DamageUnit(i, e.Damage, 0, X, Z);
             if (u.Active[i] == 0) return;
             if (u.Boss[i] != 0)
             {

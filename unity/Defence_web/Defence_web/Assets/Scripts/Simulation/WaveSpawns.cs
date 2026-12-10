@@ -13,6 +13,7 @@ namespace DefenceWeb.Simulation
         public bool Boss;
         public bool Siege;
         public bool Ranged;
+        public byte Role;
         public double Delay;
     }
 
@@ -57,6 +58,13 @@ namespace DefenceWeb.Simulation
             for (int k = 0; k < wave.RangedCount; k++)
                 rangedSlots[(int)Math.Floor((k + .5) * rangedSlots.Count / wave.RangedCount)].Ranged = true;
 
+            // Replace ordinary spawns; keep existing quotas and wave size.
+            for(byte role=1;role<=4;role++)
+            {
+                var slots=plan.FindAll(p=>!p.Siege&&!p.Ranged&&p.Role==0&&(role!=1||p.Member>0));
+                int count=Math.Min(wave.Roles[role],slots.Count);
+                for(int k=0;k<count;k++) slots[(int)Math.Floor((k+.5)*slots.Count/count)].Role=role;
+            }
             if (wave.StaggerRanged)
             {
                 for (int i = 1; i < plan.Count; i++)

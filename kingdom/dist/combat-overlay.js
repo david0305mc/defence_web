@@ -34,7 +34,7 @@ export class CombatOverlay {
     if(sim.state==='battle')for(let pass=0;pass<2;pass++)for(let i=0;i<C.capacity&&warningLabels<8;i++){
       const u=sim.units;if(!u.active[i]||u.cast[i]<=0||Number(!u.boss[i])!==pass||!this.project(u.castX[i],u.castZ[i],2.8,camera))continue;
       const x=Math.max(54,Math.min(this.width-54,this.point.x)),y=this.point.y,cell=Math.floor(y/32)*this.columns+Math.min(this.columns-1,Math.floor(x/80));if(this.numberCells[cell])continue;this.numberCells[cell]=1;
-      const label=u.boss[i]?`강타 ${u.cast[i].toFixed(1)}초`:'투석 준비';ctx.strokeStyle='#fff5df';ctx.fillStyle=u.boss[i]?'#a52013':'#86460d';ctx.strokeText(label,x,y);ctx.fillText(label,x,y);warningLabels++;
+      const label=u.boss[i]?`강타 ${u.cast[i].toFixed(1)}초`:u.role[i]===1?'회복 시전':u.role[i]===2?'돌진 준비':'투석 준비';ctx.strokeStyle='#fff5df';ctx.fillStyle=u.boss[i]?'#a52013':'#86460d';ctx.strokeText(label,x,y);ctx.fillText(label,x,y);warningLabels++;
     }
     for(const b of this.model.bars){
       if(!b.active||!this.project(b.x,b.z,b.boss?3.3:1.65,camera))continue;

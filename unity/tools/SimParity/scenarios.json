@@ -1319,6 +1319,163 @@
      30000
     ]
    ]
+  },
+  {
+   "name": "new-enemy-roster-wave-6",
+   "seed": 2406,
+   "hero": true,
+   "snapshotEvery": 15,
+   "commands": [
+    [
+     "wave",
+     6
+    ],
+    [
+     "running",
+     true
+    ],
+    [
+     "startWave"
+    ],
+    [
+     "ticks",
+     2400
+    ]
+   ]
+  },
+  {
+   "name": "new-enemy-roster-wave-9",
+   "seed": 2409,
+   "hero": true,
+   "snapshotEvery": 15,
+   "commands": [
+    [
+     "wave",
+     9
+    ],
+    [
+     "running",
+     true
+    ],
+    [
+     "startWave"
+    ],
+    [
+     "ticks",
+     2400
+    ]
+   ]
+  },
+  {
+   "name": "new-enemy-roster-wave-16",
+   "seed": 2416,
+   "hero": true,
+   "snapshotEvery": 15,
+   "commands": [
+    [
+     "wave",
+     16
+    ],
+    [
+     "running",
+     true
+    ],
+    [
+     "startWave"
+    ],
+    [
+     "ticks",
+     2400
+    ]
+   ]
+  },
+  {
+   "name": "new-enemy-roster-wave-20",
+   "seed": 2420,
+   "hero": false,
+   "snapshotEvery": 15,
+   "commands": [
+    [
+     "wave",
+     20
+    ],
+    [
+     "running",
+     true
+    ],
+    [
+     "startWave"
+    ],
+    [
+     "ticks",
+     2400
+    ]
+   ]
+  },
+  {
+   "name": "new-enemy-split-reuse-and-healing",
+   "seed": 999,
+   "hero": false,
+   "snapshotEvery": 1,
+   "commands": [
+    [
+     "wave",
+     9
+    ],
+    [
+     "running",
+     true
+    ],
+    [
+     "startWave"
+    ],
+    [
+     "spawnRole",
+     4,
+     3,
+     3,
+     100
+    ],
+    [
+     "spawnRole",
+     1,
+     3,
+     4,
+     50
+    ],
+    [
+     "spawnRole",
+     3,
+     4,
+     4,
+     100
+    ],
+    [
+     "spawnRole",
+     2,
+     4,
+     3,
+     80
+    ],
+    [
+     "damageUnit",
+     0,
+     999
+    ],
+    [
+     "ticks",
+     1
+    ],
+    [
+     "damageUnit",
+     4,
+     999
+    ],
+    [
+     "ticks",
+     120
+    ]
+   ]
   }
  ]
 }

@@ -46,6 +46,25 @@ namespace DefenceWeb.Tests
         private Button Button(string name) => _runner.GetComponentsInChildren<Button>(true).Single(b=>b.name==name);
 
         [UnityTest]
+        public IEnumerator NewEnemyRolesRenderAndExplainCounters()
+        {
+            var s=_runner.Sim;s.Wave=9;s.StartWave();_runner.Paused=true;
+            for(byte role=1;role<=5;role++)
+            {
+                int i=s.Free[s.Free.Count-1];Assert.IsTrue(s.Spawn(false,false,false,12,Front.North,role));
+                s.Units.X[i]=7+role*2;s.Units.Z[i]=4;
+                if(role<=2){s.Units.Cast[i]=.6;s.Units.CastX[i]=s.Units.X[i];s.Units.CastZ[i]=role==2?7:4;}
+                if(role==3){s.Units.HealedAt[i]=s.Time;s.Units.HealX[i]=9;s.Units.HealZ[i]=4;}
+            }
+            var renderer=new EnemyRenderer();renderer.Render(s);Assert.That(renderer.LastCount,Is.EqualTo(5));
+            yield return null;yield return null;
+            Button("Help").onClick.Invoke();yield return null;
+            foreach(string name in new[]{"주술사","돌격 늑대","방패병","슬라임"})
+                Assert.That(_runner.GetComponentsInChildren<Text>().Any(t=>t.text.Contains(name)),Is.True);
+            Button("Close").onClick.Invoke();LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
         public IEnumerator MenusPauseRestoreAndShowRosterAndSkills()
         {
             Button("Help").onClick.Invoke();yield return null;

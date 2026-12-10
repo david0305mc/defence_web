@@ -60,11 +60,18 @@ export const CONFIG = {
   // Experimental siege enemy: replaces ordinary spawns, does not increase wave size.
   siegeMonster:{name:'공성병',hpMultiplier:3,speedMultiplier:.6,damageMultiplier:2,wallDamageMultiplier:6,attackInterval:1.6,goldMultiplier:3},
   rangedMonster:{name:'투석병',hpMultiplier:.8,speedMultiplier:.85,range:3.8,damage:42,windup:1.2,flight:.6,interval:2.8,goldMultiplier:2,scanInterval:.4},
+  // Experimental enemy roster. Offspring carry no gold and never split again.
+  enemyRoles:{1:{name:'주술사',hp:65,speed:1.15,gold:8},2:{name:'돌격 늑대',hp:85,speed:1.85,gold:4},3:{name:'방패병',hp:145,speed:1.05,gold:6},4:{name:'분열 슬라임',hp:135,speed:.95,gold:8},5:{name:'작은 슬라임',hp:34,speed:1.7,gold:0}},
+  shamanMonster:{radius:3,windup:.9,cooldown:4,heal:24,fraction:.15,targets:4,lockout:2},
+  wolfMonster:{windup:.8,duration:.75,chargeSpeed:4,distance:3,cooldown:5.5},
+  shieldMonster:{frontDot:.5,frontDamage:.35},
+  slimeMonster:{childHealth:.25,childSpread:.32},
   bossSlam:{windup:1.5,cooldown:6,initialCooldown:2,radius:1.8,damage:180},
   enemyProjectileCapacity:256,
-  targeting:{keep:'본부 가까운 적',nearest:'타워 가까운 적',strongest:'체력 높은 적',ranged:'원거리 적 우선'},
+  targeting:{keep:'본부 가까운 적',nearest:'타워 가까운 적',strongest:'체력 높은 적',ranged:'원거리·주술사 우선'},
   waves:Array.from({length:20},(_,i)=>{const primary=i<3?'북쪽':i%3===0?'서쪽':i%3===1?'동쪽':'북쪽';return {
     count:20+i*10,hpScale:1+i*.2,groupGap:Math.max(1.25,1.8-i*.06),siegeCount:i<2?0:2+Math.floor((i-2)/2),rangedCount:i<3?0:2+Math.floor((i-3)/2),boss:(i+1)%5===0,reward:65+i*22+(i>=10?60:0),
+    roles:{1:i<5?0:Math.min(4,1+Math.floor((i-5)/4)),2:i<1?0:2+Math.floor(i/3),3:i<6?0:2+Math.floor((i-6)/3),4:i<8?0:2+Math.floor((i-8)/4)},
     fronts:i>=10&&(i>=15||i%2===0)?[primary,primary==='북쪽'?'서쪽':'북쪽']:[primary],staggerRanged:i>=15
   };}),
   expansion:{gold:250,wood:180,stone:100},

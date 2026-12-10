@@ -427,7 +427,7 @@ namespace DefenceWeb.Simulation
                     if (a.Windup == 0)
                     {
                         var b = s.Lookup(a.BarracksId);
-                        if (b != null) s.DamageUnit(t, s.CombatStats(b).Damage / K.PerBarracks);
+                        if (b != null) s.DamageUnit(t, s.CombatStats(b).Damage / K.PerBarracks, 0, a.X, a.Z);
                     }
                 }
                 else if (a.Cooldown <= 0)

@@ -110,7 +110,7 @@ namespace DefenceWeb.SimParity
             for (int i = 0; i < GameConfig.Capacity; i++)
             {
                 if (u.Active[i] == 0) continue;
-                units.Add(Arr(i, u.X[i], u.Z[i], u.Hp[i], u.Slow[i], u.SlowFactor[i], u.Attack[i], u.Cast[i], u.Stun[i], u.Wither[i], u.RetaliateTarget[i], (double)u.Generation[i]));
+                units.Add(Arr(i, u.X[i], u.Z[i], u.Hp[i], u.Slow[i], u.SlowFactor[i], u.Attack[i], u.Cast[i], u.Stun[i], u.Wither[i], u.RetaliateTarget[i], (double)u.Generation[i], u.Role[i], u.Charge[i], u.ChargeX[i], u.ChargeZ[i], u.SpecialCooldown[i], u.HealedAt[i]));
             }
             var buildings = new JsonArray();
             foreach (var b in s.Buildings)
@@ -131,6 +131,7 @@ namespace DefenceWeb.SimParity
                 ["spawned"] = s.Spawned,
                 ["spawnTimer"] = s.SpawnTimer,
                 ["pending"] = s.PendingStones,
+                ["splits"] = s.PendingSplits,
                 ["version"] = s.Version,
                 ["occRev"] = s.OccupancyRevision,
                 ["free"] = s.Free.Count,
@@ -227,6 +228,12 @@ namespace DefenceWeb.SimParity
                         Ids.TryParsePriority(S(2), out var pr);
                         Record(op, s.SetTargetPriority(Ref(s, S(1)), pr).Error);
                         break;
+                    case "spawnRole":
+                    {
+                        int i=s.Free[s.Free.Count-1];s.Spawn(false,false,false,12,Front.North,(byte)I(1));
+                        s.Units.X[i]=D(2);s.Units.Z[i]=D(3);s.Units.Hp[i]=D(4);break;
+                    }
+                    case "damageUnit": s.DamageUnit(I(1),D(2));break;
                     case "wave": s.Wave = I(1); break;
                     case "meteor": Record(op, s.Skill(KingdomSkill.Meteor, D(1), D(2)).Error); break;
                     case "repairSkill": Record(op, s.Skill(KingdomSkill.Repair).Error); break;

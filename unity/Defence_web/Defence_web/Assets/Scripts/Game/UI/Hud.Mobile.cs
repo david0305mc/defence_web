@@ -125,7 +125,10 @@ namespace DefenceWeb.Game.UI
         }
         private void OpenHelp()
         {
-            OpenMenu("플레이 방법 · 설정");Paragraph("준비 중 건설·강화·이동·합성을 하세요. 전투 중에는 수리와 스킬로 방어합니다.\n보스의 붉은 예고 원과 투석병을 주의하세요. 패배해도 왕국은 유지됩니다.",112);
+            OpenMenu("플레이 방법 · 설정");
+            var wave=_runner.Sim.WaveConfig;string roster="이번 침공";
+            for(int role=1;role<=4;role++) if(wave.Roles[role]>0)roster+=$"\n{GameConfig.EnemyRoles[role].Name} {wave.Roles[role]}마리";
+            Paragraph(roster,140);Paragraph("준비 중 건설·강화·이동·합성을 하세요. 전투 중에는 수리와 스킬로 방어합니다.\n주술사: 지팡이·녹색 회복 원, 먼저 제거하세요.\n돌격 늑대: 노란 돌진선, 성벽·보병·빙결로 막으세요.\n방패병: 정면 피해 감소, 측후방·메테오로 공략하세요.\n슬라임: 작은 둘로 분열, 분열 후 광역 공격이 효과적입니다.\n보스의 붉은 강타 원과 투석병을 주의하세요. 패배해도 왕국은 유지됩니다.",390);
             Paragraph("탭: 선택/목표 · 드래그: 지도 이동 · 두 손가락: 확대\nPC: QWER 영웅 스킬 · M 메테오 · F 수리 · T 회전 · ESC 취소",85);
             MenuButton(_runner.Audio.Enabled?"소리 켜짐":"소리 꺼짐",()=>{_runner.Audio.SetEnabled(!_runner.Audio.Enabled);OpenHelp();});
             MenuButton($"배경음 볼륨 {_runner.Audio.Volume*100:0}% · 눌러 변경",()=>{_runner.Audio.SetVolume(_runner.Audio.Volume>=.99f?0:Mathf.Min(1,_runner.Audio.Volume+.15f));OpenHelp();});

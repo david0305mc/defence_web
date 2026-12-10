@@ -27,10 +27,10 @@ function ref(s, text) {
 function snapshot(s, tick) {
   const u = s.units, h = s.hero;
   const units = [];
-  for (let i = 0; i < C.capacity; i++) if (u.active[i]) units.push([i, u.x[i], u.z[i], u.hp[i], u.slow[i], u.slowFactor[i], u.attack[i], u.cast[i], u.stun[i], u.wither[i], u.retaliateTarget[i], u.generation[i]]);
+  for (let i = 0; i < C.capacity; i++) if (u.active[i]) units.push([i, u.x[i], u.z[i], u.hp[i], u.slow[i], u.slowFactor[i], u.attack[i], u.cast[i], u.stun[i], u.wither[i], u.retaliateTarget[i], u.generation[i], u.role[i], u.charge[i], u.chargeX[i], u.chargeZ[i], u.specialCooldown[i], u.healedAt[i]]);
   return {
     t: tick, time: s.time, state: s.state, wave: s.wave, res: [s.resources.gold, s.resources.wood, s.resources.stone],
-    alive: s.alive, kills: s.kills, waveKills: s.waveKills, spawned: s.spawned, spawnTimer: s.spawnTimer, pending: s.pendingStones,
+    alive: s.alive, kills: s.kills, waveKills: s.waveKills, spawned: s.spawned, spawnTimer: s.spawnTimer, pending: s.pendingStones, splits: s.tactics.pending,
     version: s.version, occRev: s.occupancyRevision, free: s.free.length, events: s.events.length, lastEvent: s.events.at(-1)?.type ?? null,
     rally: [s.rally.x, s.rally.z], auto: s.auto, complete: s.campaignComplete, territory: s.territory,
     buildings: s.buildings.map(b => [b.id, b.type, b.x, b.z, b.level, b.rank ?? 1, b.specialization ?? null, b.hp, b.maxHp, b.cooldown, b.target]),
@@ -76,6 +76,8 @@ function run(scenario) {
       case 'clearType': s.buildings = s.buildings.filter(b => b.type !== a[0]); s.rebuildOccupancy(); break;
       case 'fuse': record(cmd, s.fuse(ref(s, a[0]), ref(s, a[1]), a[2])); break;
       case 'targetPriority': record(cmd, s.setTargetPriority(ref(s, a[0]), a[1])); break;
+      case 'spawnRole': {const i=s.free.at(-1);s.spawn(false,false,false,12,'북쪽',a[0]);s.units.x[i]=a[1];s.units.z[i]=a[2];s.units.hp[i]=a[3];break;}
+      case 'damageUnit': s.damageUnit(a[0],a[1]);break;
       case 'wave': s.wave = a[0]; break;
       case 'meteor': record(cmd, s.skill('meteor', a[0], a[1])); break;
       case 'repairSkill': record(cmd, s.skill('repair')); break;

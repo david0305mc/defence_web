@@ -11,6 +11,7 @@ namespace DefenceWeb.Game.Rendering
     public sealed class EnemyRenderer
     {
         private const int Batch = 1023;
+        private readonly EnemyRoleView _roles = new EnemyRoleView();
 
         private enum BodyColor { Normal, Hit, Boss, Slow, Siege, Ranged, Retaliate, Count }
 
@@ -75,7 +76,7 @@ namespace DefenceWeb.Game.Rendering
             double time = sim.Time;
             for (int i = 0; i < GameConfig.Capacity; i++)
             {
-                if (u.Active[i] == 0) continue;
+                if (u.Active[i] == 0 || u.Role[i] != 0) continue;
                 bool boss = u.Boss[i] != 0, siege = u.Siege[i] != 0, ranged = u.Ranged[i] != 0, attacking = u.Attacking[i] != 0;
                 float scale = boss ? 2.25f : siege ? 1.55f : 1;
                 double phase = u.Phase[i] + time * 9;
@@ -111,7 +112,7 @@ namespace DefenceWeb.Game.Rendering
                 count++;
                 if(tier>0){_armorMatrices[armor++]=Matrix4x4.TRS(new Vector3(px,(.77f+bob)*scale,pz),Quaternion.Euler(0,Coords.Yaw(facing),0),uniform);int n=tier==3?2:tier==2?1:0;for(int j=0;j<n;j++){float side=n==1?0:j==1?1:-1;_hornMatrices[horns++]=Matrix4x4.TRS(new Vector3(px+cos*side*.22f*scale,(1.38f+bob)*scale,pz+sin*side*.22f*scale),Quaternion.Euler(0,Coords.Yaw(facing),-side*.35f*Mathf.Rad2Deg),uniform);}}
             }
-            LastCount = count;
+            LastCount = count + _roles.Render(sim);
             for (int c = 0; c < _bodyCounts.Length; c++) Draw(_bodyParams[c], _body, _bodies[c], _bodyCounts[c]);
             Draw(_headParams, _head, _heads, count);
             Draw(_hatParams[EnemyTier(sim.Wave)], _hat, _hats, count);

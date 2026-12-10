@@ -38,6 +38,8 @@ namespace DefenceWeb.Simulation
         public int Color;
     }
 
+    public sealed class EnemyRoleDef { public string Name; public double Hp, Speed, Gold; }
+
     public sealed class WaveDef
     {
         public int Count;
@@ -45,6 +47,7 @@ namespace DefenceWeb.Simulation
         public double GroupGap;
         public int SiegeCount;
         public int RangedCount;
+        public int[] Roles = new int[5];
         public bool Boss;
         public double Reward;
         public Front[] Fronts;
@@ -301,12 +304,25 @@ namespace DefenceWeb.Simulation
             public const double HpMultiplier = .8, SpeedMultiplier = .85, Range = 3.8, Damage = 42, Windup = 1.2, Flight = .6, Interval = 2.8, GoldMultiplier = 2, ScanInterval = .4;
         }
 
+        public static readonly EnemyRoleDef[] EnemyRoles = {
+            null,
+            new EnemyRoleDef { Name="주술사", Hp=65, Speed=1.15, Gold=8 },
+            new EnemyRoleDef { Name="돌격 늑대", Hp=85, Speed=1.85, Gold=4 },
+            new EnemyRoleDef { Name="방패병", Hp=145, Speed=1.05, Gold=6 },
+            new EnemyRoleDef { Name="분열 슬라임", Hp=135, Speed=.95, Gold=8 },
+            new EnemyRoleDef { Name="작은 슬라임", Hp=34, Speed=1.7, Gold=0 }
+        };
+        public static class ShamanMonster { public const double Radius=3, Windup=.9, Cooldown=4, Heal=24, Fraction=.15, Lockout=2; public const int Targets=4; }
+        public static class WolfMonster { public const double Windup=.8, Duration=.75, ChargeSpeed=4, Distance=3, Cooldown=5.5; }
+        public static class ShieldMonster { public const double FrontDot=.5, FrontDamage=.35; }
+        public static class SlimeMonster { public const double ChildHealth=.25, ChildSpread=.32; }
+
         public static class BossSlam
         {
             public const double Windup = 1.5, Cooldown = 6, InitialCooldown = 2, Radius = 1.8, Damage = 180;
         }
 
-        public static readonly string[] TargetingNames = { "본부 가까운 적", "타워 가까운 적", "체력 높은 적", "원거리 적 우선" };
+        public static readonly string[] TargetingNames = { "본부 가까운 적", "타워 가까운 적", "체력 높은 적", "원거리·주술사 우선" };
 
         public static readonly WaveDef[] Waves = CreateWaves();
 
@@ -323,6 +339,7 @@ namespace DefenceWeb.Simulation
                     GroupGap = Math.Max(1.25, 1.8 - i * .06),
                     SiegeCount = i < 2 ? 0 : 2 + (i - 2) / 2,
                     RangedCount = i < 3 ? 0 : 2 + (i - 3) / 2,
+                    Roles = new[] { 0, i<5?0:Math.Min(4,1+(i-5)/4), i<1?0:2+i/3, i<6?0:2+(i-6)/3, i<8?0:2+(i-8)/4 },
                     Boss = (i + 1) % 5 == 0,
                     Reward = 65 + i * 22 + (i >= 10 ? 60 : 0),
                     Fronts = i >= 10 && (i >= 15 || i % 2 == 0)

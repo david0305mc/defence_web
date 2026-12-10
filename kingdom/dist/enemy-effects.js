@@ -14,7 +14,7 @@ export class EnemyEffects {
     this.rings.setColorAt(0,this.color);this.fill.setColorAt(0,this.color);
   }
   update(sim){const u=sim.units,t=this.temp;let warnings=0,stones=0;
-    if(sim.state==='battle')for(let i=0;i<C.capacity;i++)if(u.active[i]&&u.cast[i]>0){
+    if(sim.state==='battle')for(let i=0;i<C.capacity;i++)if(u.active[i]&&!u.role[i]&&u.cast[i]>0){
       const boss=!!u.boss[i],duration=boss?C.bossSlam.windup:C.rangedMonster.windup,r=(boss?C.bossSlam.radius:.8)*C.cellSize,progress=Math.max(0,Math.min(1,1-u.cast[i]/duration));
       t.position.set((u.castX[i]-12)*C.cellSize,.16,(u.castZ[i]-12)*C.cellSize);t.rotation.set(0,0,0);t.scale.setScalar(r);t.updateMatrix();this.rings.setMatrixAt(warnings,t.matrix);
       t.scale.setScalar(r*(.15+.85*progress));t.updateMatrix();this.fill.setMatrixAt(warnings,t.matrix);this.color.setHex(boss?0xe63d24:0xc67718);this.rings.setColorAt(warnings,this.color);this.fill.setColorAt(warnings++,this.color);

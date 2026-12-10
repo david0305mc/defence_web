@@ -118,12 +118,12 @@ export class Hero {
     if(this.id==='ranger'){
       if(this.comboTarget!==i||this.comboGeneration!==u.generation[i]){this.comboTarget=i;this.comboGeneration=u.generation[i];this.comboHits=0;}
       this.comboHits++;const proc=this.comboHits>=(this.wTime>0?H.w.hits:H.passive.hits);
-      s.damageUnit(i,H.damage+(this.rTime>0?H.r.bonus:0)+(proc?Math.min(H.passive.maxBonus,H.passive.flat+u.maxHp[i]*H.passive.healthFraction)*(this.wTime>0?H.w.bonusMultiplier:1):0));
+      s.damageUnit(i,H.damage+(this.rTime>0?H.r.bonus:0)+(proc?Math.min(H.passive.maxBonus,H.passive.flat+u.maxHp[i]*H.passive.healthFraction)*(this.wTime>0?H.w.bonusMultiplier:1):0),0,this.x,this.z);
       this.recordShot(i);if(proc){this.comboHits=0;this.lastEmpowered=this.lastProc=s.time;this.procX=u.x[i];this.procZ=u.z[i];}return;
     }
-    if(this.id==='duelist'){s.damageUnit(i,H.damage+(this.eTime>0?H.e.bonus:0));return;}
-    const q=this.qReady>0,before=u.hp[i],elite=u.boss[i]||u.siege[i]||u.ranged[i];s.damageUnit(i,H.damage+(q?H.q.bonus+this.stacks:0));const actual=Math.min(before,Math.max(0,before-u.hp[i]));this.hp=Math.min(this.maxHp,this.hp+actual*H.lifesteal);
-    if(q){this.qReady=0;this.lastEmpowered=s.time;this.impactX=u.x[i];this.impactZ=u.z[i];if(!u.active[i]){const gain=elite?H.q.eliteStacks:H.q.normalStacks;this.lastStackGain=Math.min(gain,H.maxStacks-this.stacks);this.stacks+=this.lastStackGain;this.lastStackAt=s.time;}}
+    if(this.id==='duelist'){s.damageUnit(i,H.damage+(this.eTime>0?H.e.bonus:0),0,this.x,this.z);return;}
+    const q=this.qReady>0,before=u.hp[i],elite=u.boss[i]||u.siege[i]||u.ranged[i]||u.role[i];s.damageUnit(i,H.damage+(q?H.q.bonus+this.stacks:0),0,this.x,this.z);const actual=Math.min(before,Math.max(0,before-u.hp[i]));this.hp=Math.min(this.maxHp,this.hp+actual*H.lifesteal);
+    if(q){this.qReady=0;this.lastEmpowered=s.time;this.impactX=u.x[i];this.impactZ=u.z[i];if(!u.active[i]){const gain=u.role[i]===5?0:elite?H.q.eliteStacks:H.q.normalStacks;this.lastStackGain=Math.min(gain,H.maxStacks-this.stacks);this.stacks+=this.lastStackGain;this.lastStackAt=s.time;}}
   }
   recordShot(i){this.lastShot=this.sim.time;this.shotStartX=this.x;this.shotStartZ=this.z;this.shotX=this.sim.units.x[i];this.shotZ=this.sim.units.z[i];}
   castSpecial(key,p={}){
@@ -137,19 +137,19 @@ export class Hero {
     this.lastEmpowered=s.time;this.impactX=this.x;this.impactZ=this.z;
     if(this.id==='duelist'){
       // Damage the selected target first, then bounded nearby targets through the same damage path.
-      let count=1;visual.points[0]=u.x[i];visual.points[1]=u.z[i];s.damageUnit(i,H.q.damage);
-      s.nearby(this.x,this.z,H.q.radius,j=>{if(j===i||count>=H.q.maxTargets||!clearWalkSegment(s,this.x,this.z,u.x[j],u.z[j]))return;visual.points[count*2]=u.x[j];visual.points[count*2+1]=u.z[j];s.damageUnit(j,H.q.damage);count++;});visual.count=count;
+      let count=1;visual.points[0]=u.x[i];visual.points[1]=u.z[i];s.damageUnit(i,H.q.damage,0,this.x,this.z);
+      s.nearby(this.x,this.z,H.q.radius,j=>{if(j===i||count>=H.q.maxTargets||!clearWalkSegment(s,this.x,this.z,u.x[j],u.z[j]))return;visual.points[count*2]=u.x[j];visual.points[count*2+1]=u.z[j];s.damageUnit(j,H.q.damage,0,this.x,this.z);count++;});visual.count=count;
     }else{
       const dx=this.x-u.x[i],dz=this.z-u.z[i],length=Math.hypot(dx,dz),nx=length>.001?dx/length:-Math.sin(this.facing),nz=length>.001?dz/length:-Math.cos(this.facing);
       const x=this.x,z=this.z;for(let d=.1;d<=H.q.distance+.001;d+=.1){const px=x+nx*d,pz=z+nz*d;if(!clearWalkSegment(s,this.x,this.z,px,pz))break;this.x=px;this.z=pz;}
-      this.goalX=Math.round(this.x);this.goalZ=Math.round(this.z);this.revision=-1;this.facing=Math.atan2(u.x[i]-this.x,u.z[i]-this.z);this.recordShot(i);s.damageUnit(i,H.q.damage);
+      this.goalX=Math.round(this.x);this.goalZ=Math.round(this.z);this.revision=-1;this.facing=Math.atan2(u.x[i]-this.x,u.z[i]-this.z);this.recordShot(i);s.damageUnit(i,H.q.damage,0,this.x,this.z);
       visual.endX=this.x;visual.endZ=this.z;
       this.impactX=u.x[i];this.impactZ=u.z[i];
     }
     return {};
   }
   pushShot(i){
-    const s=this.sim,u=s.units,E=this.config.e;this.recordShot(i);s.damageUnit(i,E.damage);if(!u.active[i])return;
+    const s=this.sim,u=s.units,E=this.config.e;this.recordShot(i);s.damageUnit(i,E.damage,0,this.x,this.z);if(!u.active[i])return;
     if(u.boss[i]){if(u.slow[i]<=0||E.bossSlow<=u.slowFactor[i]){u.slow[i]=Math.max(u.slow[i],E.bossSlowDuration);u.slowFactor[i]=E.bossSlow;}return;}
     const x=u.x[i],z=u.z[i],dx=x-this.x,dz=z-this.z,length=Math.hypot(dx,dz),nx=length>.001?dx/length:Math.sin(this.facing),nz=length>.001?dz/length:Math.cos(this.facing);let wall=false;
     for(let d=.1;d<=E.distance+.001;d+=.1){const px=x+nx*d,pz=z+nz*d;if(!clearWalkSegment(s,u.x[i],u.z[i],px,pz)){const cx=Math.round(px),cz=Math.round(pz);wall=cx>=0&&cz>=0&&cx<N&&cz<N&&s.occupancy[cz*N+cx]!==0;break;}u.x[i]=px;u.z[i]=pz;}

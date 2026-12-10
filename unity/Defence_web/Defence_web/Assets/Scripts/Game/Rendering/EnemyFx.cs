@@ -27,7 +27,7 @@ namespace DefenceWeb.Game.Rendering
             var u = sim.Units;
             for (int i = 0; i < GameConfig.Capacity; i++)
             {
-                if (u.Active[i] == 0 || u.Cast[i] <= 0) continue;
+                if (u.Active[i] == 0 || u.Role[i] != 0 || u.Cast[i] <= 0) continue;
                 bool boss = u.Boss[i] != 0;
                 double duration = boss ? GameConfig.BossSlam.Windup : GameConfig.RangedMonster.Windup;
                 float r = (float)((boss ? GameConfig.BossSlam.Radius : .8) * GameConfig.CellSize);
