@@ -22,6 +22,24 @@ namespace DefenceWeb.Tests
         {
             foreach(var w in GameConfig.Waves){var plan=WaveSpawns.Plan(w,()=>.5);Assert.AreEqual(w.Count+(w.Boss?1:0),plan.Count);for(int role=1;role<=4;role++)Assert.AreEqual(w.Roles[role],plan.Count(p=>p.Role==role));Assert.IsTrue(plan.Where(p=>p.Role!=0).All(p=>!p.Siege&&!p.Ranged&&!p.Boss));}
         }
+        [Test] public void CampaignTeachesRolesBeforeSplitFrontsAndRelaxesAfterBosses()
+        {
+            var waves=GameConfig.Waves;
+            foreach(int role in new[] {1,2,3,4})
+            {
+                int i=Array.FindIndex(waves,w=>w.Roles[role]>0);
+                Assert.AreEqual(1,waves[i].Fronts.Length);Assert.IsFalse(waves[i].Boss);
+                Assert.AreEqual(waves[i-1].Fronts[0],waves[i].Fronts[0]);
+                Assert.LessOrEqual(waves[i].Roles[role],2);
+            }
+            Assert.IsTrue(Array.FindIndex(waves,w=>w.Fronts.Length==2)>Array.FindIndex(waves,w=>w.Roles[4]>0));
+            foreach(int i in new[] {5,10,15})
+            {
+                Assert.IsTrue(waves[i].GroupGap>waves[i-1].GroupGap);
+                Assert.IsTrue(waves[i].SiegeCount<waves[i-1].SiegeCount);
+                Assert.AreEqual(1,waves[i].Fronts.Length);
+            }
+        }
         [Test] public void ShamanWindupCapsTargetsAndPreventsStacking()
         {
             var s=Arena();var u=s.Units;int h=Spawn(s,1);u.SpecialCooldown[h]=0;

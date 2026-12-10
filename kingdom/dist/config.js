@@ -69,11 +69,33 @@ export const CONFIG = {
   bossSlam:{windup:1.5,cooldown:6,initialCooldown:2,radius:1.8,damage:180},
   enemyProjectileCapacity:256,
   targeting:{keep:'본부 가까운 적',nearest:'타워 가까운 적',strongest:'체력 높은 적',ranged:'원거리·주술사 우선'},
-  waves:Array.from({length:20},(_,i)=>{const primary=i<3?'북쪽':i%3===0?'서쪽':i%3===1?'동쪽':'북쪽';return {
-    count:20+i*10,hpScale:1+i*.2,groupGap:Math.max(1.25,1.8-i*.06),siegeCount:i<2?0:2+Math.floor((i-2)/2),rangedCount:i<3?0:2+Math.floor((i-3)/2),boss:(i+1)%5===0,reward:65+i*22+(i>=10?60:0),
-    roles:{1:i<5?0:Math.min(4,1+Math.floor((i-5)/4)),2:i<1?0:2+Math.floor(i/3),3:i<6?0:2+Math.floor((i-6)/3),4:i<8?0:2+Math.floor((i-8)/4)},
-    fronts:i>=10&&(i>=15||i%2===0)?[primary,primary==='북쪽'?'서쪽':'북쪽']:[primary],staggerRanged:i>=15
-  };}),
+  // Experimental authored campaign: learn roles before splitting attention.
+  // count, HP, group gap, siege, ranged, shaman, wolf, shield, slime, gold, fronts.
+  // Bosses are additional; slime offspring are included in the combat pressure.
+  waves:[
+    [20,1,1.8,0,0,0,0,0,0,85,['북쪽']],
+    [24,1.08,2.2,0,0,0,2,0,0,105,['북쪽']],
+    [28,1.16,2.1,1,0,0,2,0,0,125,['북쪽']],
+    [32,1.24,2.1,1,2,0,2,0,0,150,['북쪽']],
+    [36,1.32,2.3,2,2,0,2,0,0,210,['북쪽']],
+    [40,1.4,2.5,1,2,1,2,0,0,220,['북쪽']],
+    [44,1.5,2.4,2,2,1,3,2,0,240,['북쪽']],
+    [48,1.6,2.5,2,3,1,3,2,0,260,['서쪽']],
+    [52,1.7,2.5,2,3,1,3,2,2,280,['서쪽']],
+    [56,1.8,2.4,3,3,1,4,3,2,350,['서쪽']],
+    [64,1.9,2.6,2,3,1,4,3,2,365,['동쪽']],
+    [68,2.05,2.5,3,4,1,5,3,3,385,['동쪽','북쪽']],
+    [76,2.2,2.3,3,4,2,5,4,3,410,['북쪽']],
+    [80,2.35,2.3,4,4,2,6,4,3,435,['서쪽','북쪽']],
+    [88,2.5,2.4,4,5,2,6,5,4,510,['서쪽','북쪽']],
+    [96,2.65,2.6,3,5,2,6,5,4,530,['동쪽']],
+    [108,2.85,2.3,4,6,2,7,6,4,555,['동쪽','북쪽']],
+    [120,3.05,2.15,5,6,3,8,6,5,580,['북쪽','서쪽']],
+    [132,3.3,2,5,7,3,9,7,5,610,['동쪽','북쪽']],
+    [148,3.6,2.1,6,8,3,10,8,6,720,['북쪽','서쪽']],
+  ].map(([count,hpScale,groupGap,siegeCount,rangedCount,shaman,wolf,shield,slime,reward,fronts],i)=>({
+    count,hpScale,groupGap,siegeCount,rangedCount,roles:{1:shaman,2:wolf,3:shield,4:slime},reward,fronts,boss:(i+1)%5===0,staggerRanged:i>=15
+  })),
   expansion:{gold:250,wood:180,stone:100},
 };
 export const BUILD_TYPES=['archer','cannon','frost','wall','mine','lumber','quarry','barracks'];

@@ -9,10 +9,10 @@ import {EnemyEquipment} from '../dist/enemy-equipment.js';
 
 test('twenty waves have bosses at 5/10/15/20, growing health, rewards and announced fronts',()=>{
   assert.equal(C.maxWaves,20);assert.equal(C.waves.length,C.maxWaves);assert.deepEqual(C.waves.flatMap((w,i)=>w.boss?[i+1]:[]),[5,10,15,20]);
-  for(let i=0;i<C.maxWaves;i++){const w=C.waves[i];assert.equal(w.fronts.length,i>=10&&(i>=15||i%2===0)?2:1);assert.ok(w.fronts.every(f=>['북쪽','서쪽','동쪽'].includes(f)));assert.equal(new Set(w.fronts).size,w.fronts.length);if(i)assert.ok(w.hpScale>C.waves[i-1].hpScale&&w.reward>C.waves[i-1].reward);}
+  for(let i=0;i<C.maxWaves;i++){const w=C.waves[i];assert.ok(w.fronts.length>=1&&w.fronts.length<=2);assert.ok(w.fronts.every(f=>['북쪽','서쪽','동쪽'].includes(f)));assert.equal(new Set(w.fronts).size,w.fronts.length);if(i)assert.ok(w.hpScale>C.waves[i-1].hpScale&&w.reward>C.waves[i-1].reward);}
 });
 test('actual two-front spawning follows the preview and every group stays together',()=>{
-  const s=new Kingdom(null,{random:()=>.5});s.wave=11;s.running=true;s.startWave();const seen=[],spawn=s.spawn.bind(s);
+  const s=new Kingdom(null,{random:()=>.5});s.wave=C.waves.findIndex(w=>w.fronts.length===2)+1;s.running=true;s.startWave();const seen=[],spawn=s.spawn.bind(s);
   s.spawn=(b,g,r,lane,front)=>{const i=s.free.at(-1),ok=spawn(b,g,r,lane,front);if(ok)seen.push({front,x:s.units.x[i],z:s.units.z[i]});return ok;};
   for(let t=0;t<300&&seen.length<8;t++)s.tick(C.tick);
   assert.equal(seen.length,8);assert.equal(seen[0].front,s.waveConfig.fronts[0]);assert.equal(seen[4].front,s.waveConfig.fronts[1]);assert.equal(s.direction,s.waveConfig.fronts.join('·'));

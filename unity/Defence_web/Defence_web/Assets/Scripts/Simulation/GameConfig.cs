@@ -328,25 +328,38 @@ namespace DefenceWeb.Simulation
 
         private static WaveDef[] CreateWaves()
         {
-            var waves = new WaveDef[20];
-            for (int i = 0; i < 20; i++)
+            // Experimental campaign; keep in sync with kingdom/dist/config.js.
+            WaveDef W(int count, double hp, double gap, int siege, int ranged,
+                int shaman, int wolf, int shield, int slime, int reward, Front[] fronts)
+                => new WaveDef { Count=count, HpScale=hp, GroupGap=gap,
+                    SiegeCount=siege, RangedCount=ranged,
+                    Roles=new[] { 0, shaman, wolf, shield, slime }, Reward=reward, Fronts=fronts };
+            var waves = new[] {
+                W(20, 1, 1.8, 0, 0, 0, 0, 0, 0, 85, new[] { Front.North }),
+                W(24, 1.08, 2.2, 0, 0, 0, 2, 0, 0, 105, new[] { Front.North }),
+                W(28, 1.16, 2.1, 1, 0, 0, 2, 0, 0, 125, new[] { Front.North }),
+                W(32, 1.24, 2.1, 1, 2, 0, 2, 0, 0, 150, new[] { Front.North }),
+                W(36, 1.32, 2.3, 2, 2, 0, 2, 0, 0, 210, new[] { Front.North }),
+                W(40, 1.4, 2.5, 1, 2, 1, 2, 0, 0, 220, new[] { Front.North }),
+                W(44, 1.5, 2.4, 2, 2, 1, 3, 2, 0, 240, new[] { Front.North }),
+                W(48, 1.6, 2.5, 2, 3, 1, 3, 2, 0, 260, new[] { Front.West }),
+                W(52, 1.7, 2.5, 2, 3, 1, 3, 2, 2, 280, new[] { Front.West }),
+                W(56, 1.8, 2.4, 3, 3, 1, 4, 3, 2, 350, new[] { Front.West }),
+                W(64, 1.9, 2.6, 2, 3, 1, 4, 3, 2, 365, new[] { Front.East }),
+                W(68, 2.05, 2.5, 3, 4, 1, 5, 3, 3, 385, new[] { Front.East, Front.North }),
+                W(76, 2.2, 2.3, 3, 4, 2, 5, 4, 3, 410, new[] { Front.North }),
+                W(80, 2.35, 2.3, 4, 4, 2, 6, 4, 3, 435, new[] { Front.West, Front.North }),
+                W(88, 2.5, 2.4, 4, 5, 2, 6, 5, 4, 510, new[] { Front.West, Front.North }),
+                W(96, 2.65, 2.6, 3, 5, 2, 6, 5, 4, 530, new[] { Front.East }),
+                W(108, 2.85, 2.3, 4, 6, 2, 7, 6, 4, 555, new[] { Front.East, Front.North }),
+                W(120, 3.05, 2.15, 5, 6, 3, 8, 6, 5, 580, new[] { Front.North, Front.West }),
+                W(132, 3.3, 2, 5, 7, 3, 9, 7, 5, 610, new[] { Front.East, Front.North }),
+                W(148, 3.6, 2.1, 6, 8, 3, 10, 8, 6, 720, new[] { Front.North, Front.West }),
+            };
+            for (int i = 0; i < waves.Length; i++)
             {
-                Front primary = i < 3 ? Front.North : i % 3 == 0 ? Front.West : i % 3 == 1 ? Front.East : Front.North;
-                waves[i] = new WaveDef
-                {
-                    Count = 20 + i * 10,
-                    HpScale = 1 + i * .2,
-                    GroupGap = Math.Max(1.25, 1.8 - i * .06),
-                    SiegeCount = i < 2 ? 0 : 2 + (i - 2) / 2,
-                    RangedCount = i < 3 ? 0 : 2 + (i - 3) / 2,
-                    Roles = new[] { 0, i<5?0:Math.Min(4,1+(i-5)/4), i<1?0:2+i/3, i<6?0:2+(i-6)/3, i<8?0:2+(i-8)/4 },
-                    Boss = (i + 1) % 5 == 0,
-                    Reward = 65 + i * 22 + (i >= 10 ? 60 : 0),
-                    Fronts = i >= 10 && (i >= 15 || i % 2 == 0)
-                        ? new[] { primary, primary == Front.North ? Front.West : Front.North }
-                        : new[] { primary },
-                    StaggerRanged = i >= 15,
-                };
+                waves[i].Boss = (i + 1) % 5 == 0;
+                waves[i].StaggerRanged = i >= 15;
             }
             return waves;
         }
