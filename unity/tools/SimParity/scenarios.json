@@ -1476,6 +1476,174 @@
      120
     ]
    ]
+  },
+  {
+   "name": "boss-pattern-wave-5",
+   "seed": 20261214,
+   "hero": true,
+   "snapshotEvery": 1,
+   "commands": [
+    [
+     "wave",
+     5
+    ],
+    [
+     "running",
+     true
+    ],
+    [
+     "startWave"
+    ],
+    [
+     "bossAttack",
+     10,
+     10,
+     12,
+     12
+    ],
+    [
+     "ticks",
+     100
+    ],
+    [
+     "damageUnit",
+     0,
+     100000
+    ],
+    [
+     "ticks",
+     30
+    ],
+    [
+     "roundtrip"
+    ]
+   ]
+  },
+  {
+   "name": "boss-pattern-wave-10",
+   "seed": 20261214,
+   "hero": true,
+   "snapshotEvery": 1,
+   "commands": [
+    [
+     "wave",
+     10
+    ],
+    [
+     "running",
+     true
+    ],
+    [
+     "startWave"
+    ],
+    [
+     "bossAttack",
+     10,
+     10,
+     12,
+     12
+    ],
+    [
+     "ticks",
+     100
+    ],
+    [
+     "damageUnit",
+     0,
+     100000
+    ],
+    [
+     "ticks",
+     30
+    ],
+    [
+     "roundtrip"
+    ]
+   ]
+  },
+  {
+   "name": "boss-pattern-wave-15",
+   "seed": 20261214,
+   "hero": true,
+   "snapshotEvery": 1,
+   "commands": [
+    [
+     "wave",
+     15
+    ],
+    [
+     "running",
+     true
+    ],
+    [
+     "startWave"
+    ],
+    [
+     "bossAttack",
+     10,
+     10,
+     12,
+     12
+    ],
+    [
+     "ticks",
+     100
+    ],
+    [
+     "damageUnit",
+     0,
+     100000
+    ],
+    [
+     "ticks",
+     30
+    ],
+    [
+     "roundtrip"
+    ]
+   ]
+  },
+  {
+   "name": "boss-pattern-wave-20",
+   "seed": 20261214,
+   "hero": true,
+   "snapshotEvery": 1,
+   "commands": [
+    [
+     "wave",
+     20
+    ],
+    [
+     "running",
+     true
+    ],
+    [
+     "startWave"
+    ],
+    [
+     "bossAttack",
+     10,
+     10,
+     12,
+     12
+    ],
+    [
+     "ticks",
+     100
+    ],
+    [
+     "damageUnit",
+     0,
+     100000
+    ],
+    [
+     "ticks",
+     30
+    ],
+    [
+     "roundtrip"
+    ]
+   ]
   }
  ]
 }

@@ -40,6 +40,13 @@ namespace DefenceWeb.Simulation
 
     public sealed class EnemyRoleDef { public string Name; public double Hp, Speed, Gold; }
 
+    public sealed class BossPatternDef
+    {
+        public string Name, Hint;
+        public double Windup, Follow, Cooldown, Radius, Damage, Spacing, Range;
+        public int Beats, Color;
+    }
+
     public sealed class WaveDef
     {
         public int Count;
@@ -321,6 +328,14 @@ namespace DefenceWeb.Simulation
         {
             public const double Windup = 1.5, Cooldown = 6, InitialCooldown = 2, Radius = 1.8, Damage = 180;
         }
+
+        public static readonly BossPatternDef[] BossPatterns = {
+            null,
+            new BossPatternDef {Name="성문 파괴자",Hint="1.5초 뒤 붉은 원 강타. 원 밖으로 이동하세요.",Windup=1.5,Follow=0,Beats=1,Cooldown=6,Radius=1.8,Damage=180,Color=0xe63d24},
+            new BossPatternDef {Name="균열 추적자",Hint="직선으로 세 번 이어지는 충격파. 옆으로 피하세요.",Windup=1.6,Follow=.65,Beats=3,Cooldown=7,Radius=1.15,Damage=100,Spacing=1.8,Color=0xe89128},
+            new BossPatternDef {Name="쌍성 포격수",Hint="두 지점을 동시에 포격합니다. 표시된 원에서 병력을 빼세요.",Windup=2,Follow=0,Beats=1,Cooldown=8,Radius=1.4,Damage=150,Range=6,Spacing=3.2,Color=0xb85edb},
+            new BossPatternDef {Name="황혼의 군주",Hint="십자 폭발 뒤 대각선 폭발. 두 번째 예고도 확인하세요.",Windup=2,Follow=1.2,Beats=2,Cooldown=9,Radius=1.1,Damage=100,Spacing=2.3,Color=0xd64b74}
+        };
 
         public static readonly string[] TargetingNames = { "본부 가까운 적", "타워 가까운 적", "체력 높은 적", "원거리·주술사 우선" };
 

@@ -33,3 +33,5 @@ dotnet run --project Runner -c Release -- bench   # 시뮬레이션 Tick 시간(
 | `play n` | 결과 후 즉시 다음 웨이브 시작하며 진행 |
 | `playAuto n` | 준비 시간을 지키며 진행(보스·수동 웨이브만 즉시 시작) |
 | `roundtrip` | 저장 JSON으로 썼다가 다시 불러오기(JSON 글자도 비교) |
+
+보스 대조 시나리오는 `bossAttack x z targetX targetZ`로 해당 웨이브 보스를 만들고 예고를 시작한다. 공격 종류·단계·방향·고정 표적 좌표를 매 Tick 비교하며 사망 취소와 저장 재접속도 확인한다.

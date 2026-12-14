@@ -25,6 +25,8 @@ namespace DefenceWeb.Simulation
         public readonly Float32Buffer Wither;
         public readonly Float32Buffer Stun;
 
+        public readonly byte[] BossKind, BossStage, BossTargets;
+        public readonly Float32Buffer BossDX, BossDZ, BossX2, BossZ2;
         public readonly byte[] Role;
         public readonly Float32Buffer Charge, ChargeX, ChargeZ, HealX, HealZ;
         public readonly double[] HealedAt;
@@ -60,6 +62,8 @@ namespace DefenceWeb.Simulation
             ScanCooldown = new Float32Buffer(capacity);
             Wither = new Float32Buffer(capacity);
             Stun = new Float32Buffer(capacity);
+            BossKind=new byte[capacity]; BossStage=new byte[capacity]; BossTargets=new byte[capacity];
+            BossDX=new Float32Buffer(capacity); BossDZ=new Float32Buffer(capacity); BossX2=new Float32Buffer(capacity); BossZ2=new Float32Buffer(capacity);
             Role = new byte[capacity];
             Charge=new Float32Buffer(capacity); ChargeX=new Float32Buffer(capacity); ChargeZ=new Float32Buffer(capacity);
             HealX=new Float32Buffer(capacity); HealZ=new Float32Buffer(capacity); HealedAt=new double[capacity];

@@ -13,9 +13,9 @@ namespace DefenceWeb.Game.Rendering
         private const int Batch = 1023;
         private readonly EnemyRoleView _roles = new EnemyRoleView();
 
-        private enum BodyColor { Normal, Hit, Boss, Slow, Siege, Ranged, Retaliate, Count }
+        private enum BodyColor { Normal, Hit, Boss, Slow, Siege, Ranged, Retaliate, Boss10, Boss15, Boss20, Count }
 
-        private static readonly int[] BodyHex = { 0x6f7d42, 0xffe6ae, 0x9a5c45, 0x81c7c5, 0x994c32, 0x466796, 0xc07a39 };
+        private static readonly int[] BodyHex = { 0x6f7d42, 0xffe6ae, GameConfig.BossPatterns[1].Color, 0x81c7c5, 0x994c32, 0x466796, 0xc07a39, GameConfig.BossPatterns[2].Color, GameConfig.BossPatterns[3].Color, GameConfig.BossPatterns[4].Color };
         private static readonly int[] TierArmor = { 0x9ca8a0, 0xb77a40, 0x394b60, 0x842f43 };
 
         private readonly Mesh _body = MeshFactory.Cone(.29f, .65f, 5);
@@ -90,7 +90,7 @@ namespace DefenceWeb.Game.Rendering
                 bool hit = u.LastHit[i] >= 0 && Presentation.CombatTiming.HitStrength(time, u.LastHit[i]) > 1 / 3.0;
                 var yaw = Quaternion.Euler(-(strike * .25f) * Mathf.Rad2Deg, Coords.Yaw(facing), (attacking ? 0 : Mathf.Sin((float)phase) * .04f) * Mathf.Rad2Deg);
 
-                var color = hit ? BodyColor.Hit : boss ? BodyColor.Boss : u.Slow[i] > 0 ? BodyColor.Slow : siege ? BodyColor.Siege
+                var color = hit ? BodyColor.Hit : boss ? (u.BossKind[i]==2?BodyColor.Boss10:u.BossKind[i]==3?BodyColor.Boss15:u.BossKind[i]==4?BodyColor.Boss20:BodyColor.Boss) : u.Slow[i] > 0 ? BodyColor.Slow : siege ? BodyColor.Siege
                     : ranged ? BodyColor.Ranged : u.RetaliateTarget[i] != 0 ? BodyColor.Retaliate : BodyColor.Normal;
                 var bodyScale = new Vector3(scale * (siege ? 1.25f : 1), scale, scale);
                 _bodies[(int)color][_bodyCounts[(int)color]++] = Matrix4x4.TRS(new Vector3(px, (.45f + bob) * scale, pz), yaw, bodyScale);

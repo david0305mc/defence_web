@@ -71,7 +71,7 @@ namespace DefenceWeb.Game.Rendering
                         Combat.Impact(at.x, at.z, 1.1f);
                         break;
                     case SimEventType.Slam:
-                        float slam = (float)(GameConfig.BossSlam.Radius * GameConfig.CellSize);
+                        float slam = (float)((e.Radius>0?e.Radius:GameConfig.BossSlam.Radius) * GameConfig.CellSize);
                         Spawn(Kind.Burst, Coords.World(e.X, e.Z, .15f), default, slam, _settings.SlamSeconds, .35f, 0xe63d24);
                         Combat.Impact(at.x, at.z, slam);
                         break;

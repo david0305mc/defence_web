@@ -27,7 +27,7 @@ function ref(s, text) {
 function snapshot(s, tick) {
   const u = s.units, h = s.hero;
   const units = [];
-  for (let i = 0; i < C.capacity; i++) if (u.active[i]) units.push([i, u.x[i], u.z[i], u.hp[i], u.slow[i], u.slowFactor[i], u.attack[i], u.cast[i], u.stun[i], u.wither[i], u.retaliateTarget[i], u.generation[i], u.role[i], u.charge[i], u.chargeX[i], u.chargeZ[i], u.specialCooldown[i], u.healedAt[i]]);
+  for (let i = 0; i < C.capacity; i++) if (u.active[i]) units.push([i, u.x[i], u.z[i], u.hp[i], u.slow[i], u.slowFactor[i], u.attack[i], u.cast[i], u.stun[i], u.wither[i], u.retaliateTarget[i], u.generation[i], u.role[i], u.charge[i], u.chargeX[i], u.chargeZ[i], u.specialCooldown[i], u.healedAt[i], u.bossKind[i], u.bossStage[i], u.bossTargets[i], u.bossDX[i], u.bossDZ[i], u.bossX2[i], u.bossZ2[i], u.castX[i], u.castZ[i]]);
   return {
     t: tick, time: s.time, state: s.state, wave: s.wave, res: [s.resources.gold, s.resources.wood, s.resources.stone],
     alive: s.alive, kills: s.kills, waveKills: s.waveKills, spawned: s.spawned, spawnTimer: s.spawnTimer, pending: s.pendingStones, splits: s.tactics.pending,
@@ -77,6 +77,7 @@ function run(scenario) {
       case 'fuse': record(cmd, s.fuse(ref(s, a[0]), ref(s, a[1]), a[2])); break;
       case 'targetPriority': record(cmd, s.setTargetPriority(ref(s, a[0]), a[1])); break;
       case 'spawnRole': {const i=s.free.at(-1);s.spawn(false,false,false,12,'북쪽',a[0]);s.units.x[i]=a[1];s.units.z[i]=a[2];s.units.hp[i]=a[3];break;}
+      case 'bossAttack': {const i=s.free.at(-1);s.spawn(true);s.units.x[i]=a[0];s.units.z[i]=a[1];s.units.specialCooldown[i]=0;s.bosses.start(i,a[2],a[3],s.keep.id);break;}
       case 'damageUnit': s.damageUnit(a[0],a[1]);break;
       case 'wave': s.wave = a[0]; break;
       case 'meteor': record(cmd, s.skill('meteor', a[0], a[1])); break;

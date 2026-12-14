@@ -11,13 +11,12 @@ namespace DefenceWeb.Game.Rendering
         private readonly InstanceBatch _rings;
         private readonly InstanceBatch _fill;
         private readonly InstanceBatch _stones;
-        private static readonly Color BossColor = Palette.ToColor(0xe63d24, .85f);
         private static readonly Color RangedColor = Palette.ToColor(0xc67718, .85f);
 
         public EnemyFx()
         {
-            _rings = new InstanceBatch(MeshFactory.Ring(.9f, 1, 32), FxMaterials.Get(FxBlend.OverlayAlpha), GameConfig.Capacity);
-            _fill = new InstanceBatch(MeshFactory.Disc(1, 32), FxMaterials.Get(FxBlend.OverlayAlpha), GameConfig.Capacity);
+            _rings = new InstanceBatch(MeshFactory.Ring(.9f, 1, 32), FxMaterials.Get(FxBlend.OverlayAlpha), GameConfig.Capacity*5);
+            _fill = new InstanceBatch(MeshFactory.Disc(1, 32), FxMaterials.Get(FxBlend.OverlayAlpha), GameConfig.Capacity*5);
             _stones = new InstanceBatch(MeshFactory.Icosahedron(.23f), Palette.Solid(0x676058), GameConfig.EnemyProjectileCapacity, true);
         }
 
@@ -29,15 +28,19 @@ namespace DefenceWeb.Game.Rendering
             {
                 if (u.Active[i] == 0 || u.Role[i] != 0 || u.Cast[i] <= 0) continue;
                 bool boss = u.Boss[i] != 0;
-                double duration = boss ? GameConfig.BossSlam.Windup : GameConfig.RangedMonster.Windup;
-                float r = (float)((boss ? GameConfig.BossSlam.Radius : .8) * GameConfig.CellSize);
-                float progress = Mathf.Clamp01((float)(1 - u.Cast[i] / duration));
-                var position = Coords.World(u.CastX[i], u.CastZ[i], .16f);
-                var color = boss ? BossColor : RangedColor;
-                _rings.Add(Matrix4x4.TRS(position, Quaternion.identity, Vector3.one * r), color);
-                var fill = color;
-                fill.a = .22f;
-                _fill.Add(Matrix4x4.TRS(position, Quaternion.identity, Vector3.one * (r * (.15f + .85f * progress))), fill);
+                var d=boss?sim.BossDefinition(i):null;
+                double duration=boss?sim.BossDuration(i):GameConfig.RangedMonster.Windup;
+                float r=(float)((boss?d.Radius:.8)*GameConfig.CellSize);
+                float progress=Mathf.Clamp01((float)(1-u.Cast[i]/duration));
+                for(int n=0;n<(boss?sim.BossZoneCount(i,true):1);n++)
+                {
+                    bool future=boss&&u.BossKind[i]==2&&n>0;
+                    var position=Coords.World(boss?sim.BossZoneX(i,n):u.CastX[i],boss?sim.BossZoneZ(i,n):u.CastZ[i],.16f);
+                    var color=future?Palette.ToColor(0xb3a17c,.85f):boss?Palette.ToColor(d.Color,.85f):RangedColor;
+                    _rings.Add(Matrix4x4.TRS(position,Quaternion.identity,Vector3.one*r),color);
+                    var fill=color;fill.a=.22f;
+                    _fill.Add(Matrix4x4.TRS(position,Quaternion.identity,Vector3.one*(r*(.15f+.85f*(future?0:progress)))),fill);
+                }
             }
             foreach (var p in sim.Stones)
             {

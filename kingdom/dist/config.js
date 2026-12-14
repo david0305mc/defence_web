@@ -67,6 +67,13 @@ export const CONFIG = {
   shieldMonster:{frontDot:.5,frontDamage:.35},
   slimeMonster:{childHealth:.25,childSpread:.32},
   bossSlam:{windup:1.5,cooldown:6,initialCooldown:2,radius:1.8,damage:180},
+  // Prototype boss attacks. Each beat damages a target once, even across overlapping circles.
+  bossPatterns:{
+    1:{name:'성문 파괴자',hint:'1.5초 뒤 붉은 원 강타. 원 밖으로 이동하세요.',windup:1.5,follow:0,beats:1,cooldown:6,radius:1.8,damage:180,color:0xe63d24},
+    2:{name:'균열 추적자',hint:'직선으로 세 번 이어지는 충격파. 옆으로 피하세요.',windup:1.6,follow:.65,beats:3,cooldown:7,radius:1.15,damage:100,spacing:1.8,color:0xe89128},
+    3:{name:'쌍성 포격수',hint:'두 지점을 동시에 포격합니다. 표시된 원에서 병력을 빼세요.',windup:2,follow:0,beats:1,cooldown:8,radius:1.4,damage:150,range:6,spacing:3.2,color:0xb85edb},
+    4:{name:'황혼의 군주',hint:'십자 폭발 뒤 대각선 폭발. 두 번째 예고도 확인하세요.',windup:2,follow:1.2,beats:2,cooldown:9,radius:1.1,damage:100,spacing:2.3,color:0xd64b74}
+  },
   enemyProjectileCapacity:256,
   targeting:{keep:'본부 가까운 적',nearest:'타워 가까운 적',strongest:'체력 높은 적',ranged:'원거리·주술사 우선'},
   // Experimental authored campaign: learn roles before splitting attention.

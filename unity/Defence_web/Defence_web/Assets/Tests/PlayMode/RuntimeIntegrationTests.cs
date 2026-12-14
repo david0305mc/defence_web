@@ -65,6 +65,23 @@ namespace DefenceWeb.Tests
         }
 
         [UnityTest]
+        public IEnumerator BossTelegraphsRenderAndHelpNamesEachPattern()
+        {
+            var fx=new EnemyFx();var renderer=new EnemyRenderer();
+            foreach(int wave in new[]{5,10,15,20})
+            {
+                _runner.ResetKingdom();var s=_runner.Sim;s.Wave=wave;s.StartWave();_runner.Paused=true;
+                int i=s.Free[s.Free.Count-1];s.Spawn(true);s.Units.X[i]=12;s.Units.Z[i]=6;s.Units.SpecialCooldown[i]=0;
+                s.StartBossAttack(i,12,8);fx.Render(s);renderer.Render(s);yield return null;
+                if(wave==20){s.Units.BossStage[i]=1;s.Units.Cast[i]=1;fx.Render(s);yield return null;}
+                Button("Help").onClick.Invoke();yield return null;
+                Assert.That(_runner.GetComponentsInChildren<Text>().Any(t=>t.text.Contains(GameConfig.BossPatterns[wave/5].Name)),Is.True);
+                Button("Close").onClick.Invoke();
+            }
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
         public IEnumerator MenusPauseRestoreAndShowRosterAndSkills()
         {
             Button("Help").onClick.Invoke();yield return null;

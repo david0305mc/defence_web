@@ -106,6 +106,7 @@ namespace DefenceWeb.Simulation
         private bool TickSpecial(int i, double dt)
         {
             var u = Units;
+            if(u.Boss[i]!=0)return TickBossAttack(i,dt);
             u.SpecialCooldown[i] = Math.Max(0, u.SpecialCooldown[i] - dt);
             u.ScanCooldown[i] = Math.Max(0, u.ScanCooldown[i] - dt);
             if (u.Ranged[i] != 0 && u.Cast[i] > 0 && !(Lookup(u.CastTarget[i])?.Hp > 0))
@@ -129,18 +130,6 @@ namespace DefenceWeb.Simulation
                         return true;
                     }
                     u.Attack[i] = GameConfig.RangedMonster.Interval;
-                }
-                else
-                {
-                    double cx = u.CastX[i], cz = u.CastZ[i];
-                    Infantry?.Blast(cx, cz, GameConfig.BossSlam.Radius, GameConfig.BossSlam.Damage);
-                    if (Hero != null && JsMath.Hypot(Hero.X - cx, Hero.Z - cz) <= GameConfig.BossSlam.Radius) Hero.Hurt(GameConfig.BossSlam.Damage);
-                    double radius2 = GameConfig.BossSlam.Radius * GameConfig.BossSlam.Radius;
-                    foreach (var b in Buildings)
-                        if (b.Hp > 0 && BuildingDistanceSquared(b, cx, cz) <= radius2) DamageBuilding(b, GameConfig.BossSlam.Damage);
-                    u.SpecialCooldown[i] = GameConfig.BossSlam.Cooldown;
-                    u.Attack[i] = GameConfig.Monster.AttackInterval;
-                    if (Events.Count < 140) Events.Add(new SimEvent { Type = SimEventType.Slam, X = cx, Z = cz });
                 }
                 u.LastAttack[i] = Time;
                 return true;
@@ -221,6 +210,7 @@ namespace DefenceWeb.Simulation
             u.Attacking[i] = 0;
             u.LastAttack[i] = -1e6;
             u.Facing[i] = 0;
+            ConfigureBoss(i);
             unchecked { u.Generation[i]++; }
             double spread = lane ?? (6 + Random() * 12);
             u.X[i] = front == Front.West ? 1 : front == Front.East ? 23 : spread;
@@ -429,6 +419,7 @@ namespace DefenceWeb.Simulation
                 {
                     u.Stun[i] = Math.Max(0, u.Stun[i] - dt);
                     InterruptCharge(i);
+                    InterruptBoss(i);
                     continue;
                 }
                 if (Infantry.Blocks(i) || Hero.Blocks(i)) { InterruptCharge(i); continue; }
@@ -456,10 +447,7 @@ namespace DefenceWeb.Simulation
                         u.Facing[i] = Math.Atan2(blocking.X + (s - 1) / 2d - u.X[i], blocking.Z + (s - 1) / 2d - u.Z[i]);
                         if (u.Boss[i] != 0 && u.SpecialCooldown[i] <= 0)
                         {
-                            u.Cast[i] = GameConfig.BossSlam.Windup;
-                            u.CastX[i] = blocking.X + (s - 1) / 2d;
-                            u.CastZ[i] = blocking.Z + (s - 1) / 2d;
-                            u.CastTarget[i] = blocking.Id;
+                            StartBossAttack(i,blocking.X+(s-1)/2d,blocking.Z+(s-1)/2d,blocking.Id);
                             continue;
                         }
                         if (u.Attack[i] <= 0)

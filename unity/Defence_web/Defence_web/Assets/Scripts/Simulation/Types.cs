@@ -131,5 +131,6 @@ namespace DefenceWeb.Simulation
         public int Rank;
         public Specialization Specialization;
         public double Splash;
+        public double Radius;
     }
 }

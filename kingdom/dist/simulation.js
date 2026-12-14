@@ -1,4 +1,5 @@
 import { CONFIG as C } from './config.js';
+import {BossAttacks} from './boss-attacks.js';
 import {EnemyTactics} from './enemy-tactics.js';
 import {DamageFeed} from './damage-feedback.js';
 import {RetaliationRoutes} from './retaliation-routes.js';
@@ -31,7 +32,7 @@ export class Kingdom {
     this.stones=Array.from({length:C.enemyProjectileCapacity},()=>({active:false,age:0,target:0,x:0,z:0,fromX:0,fromZ:0}));this.pendingStones=0;
     this.buildingLookup=new Map();
     this.units.active=new Uint8Array(C.capacity);this.units.boss=new Uint8Array(C.capacity);this.units.generation=new Uint32Array(C.capacity);
-    this.tactics=new EnemyTactics(this);
+    this.tactics=new EnemyTactics(this);this.bosses=new BossAttacks(this);
     this.free=Array.from({length:C.capacity},(_,i)=>C.capacity-1-i);
     this.bucketSide=Math.ceil(C.size/2);this.head=new Int32Array(this.bucketSide**2).fill(-1);this.next=new Int32Array(C.capacity);
     this.rally={x:12,z:7};this.auto=true;this.campaignComplete=false;this.offlineReward=null;
@@ -127,11 +128,11 @@ export class Kingdom {
   }
   launchStone(i,b){const p=this.stones.find(p=>!p.active);if(!p)return false;const u=this.units;p.active=true;p.age=0;p.target=b.id;p.fromX=u.x[i];p.fromZ=u.z[i];p.x=u.castX[i];p.z=u.castZ[i];this.pendingStones++;return true;}
   tickStones(dt){for(const p of this.stones)if(p.active){p.age+=dt;if(p.age+1e-6<C.rangedMonster.flight)continue;p.active=false;this.pendingStones--;const b=this.buildingLookup.get(p.target);if(b?.hp>0)this.damageBuilding(b,C.rangedMonster.damage);if(this.events.length<140)this.events.push({type:'stoneImpact',x:p.x,z:p.z});}}
-  tickSpecial(i,dt){const u=this.units;u.specialCooldown[i]=Math.max(0,u.specialCooldown[i]-dt);u.scanCooldown[i]=Math.max(0,u.scanCooldown[i]-dt);
+  tickSpecial(i,dt){const u=this.units;if(u.boss[i])return this.bosses.tick(i,dt);u.specialCooldown[i]=Math.max(0,u.specialCooldown[i]-dt);u.scanCooldown[i]=Math.max(0,u.scanCooldown[i]-dt);
     if(u.ranged[i]&&u.cast[i]>0&&!(this.buildingLookup.get(u.castTarget[i])?.hp>0)){u.cast[i]=0;u.castTarget[i]=0;u.attack[i]=C.rangedMonster.interval;}
     if(u.cast[i]>0){u.attacking[i]=1;u.cast[i]=Math.max(0,u.cast[i]-dt);if(u.cast[i]>1e-6)return true;u.cast[i]=0;
       if(u.ranged[i]){const b=this.buildingLookup.get(u.castTarget[i]);if(b?.hp>0&&!this.launchStone(i,b)){u.cast[i]=C.tick;return true;}u.attack[i]=C.rangedMonster.interval;}
-      else {this.infantry?.blast(u.castX[i],u.castZ[i],C.bossSlam.radius,C.bossSlam.damage);if(this.hero&&Math.hypot(this.hero.x-u.castX[i],this.hero.z-u.castZ[i])<=C.bossSlam.radius)this.hero.hurt(C.bossSlam.damage);for(const b of this.buildings)if(b.hp>0&&this.buildingDistanceSquared(b,u.castX[i],u.castZ[i])<=C.bossSlam.radius**2)this.damageBuilding(b,C.bossSlam.damage);u.specialCooldown[i]=C.bossSlam.cooldown;u.attack[i]=C.monster.attackInterval;if(this.events.length<140)this.events.push({type:'slam',x:u.castX[i],z:u.castZ[i]});}
+
       u.lastAttack[i]=this.time;return true;
     }
     if(!u.ranged[i])return false;
@@ -171,7 +172,7 @@ export class Kingdom {
   startWave(){if(this.state!=='preparation'||this.campaignComplete||this.wave>C.maxWaves)return false;this.waveSpawns=planWave(this.waveConfig,this.random);this.state='battle';this.result=null;this.spawned=0;this.spawnTimer=0;this.waveKills=0;this.version++;return true;}
   spawn(boss=false,siege=false,ranged=false,lane=null,front=this.waveConfig.fronts[0],role=0){if(!this.free.length||(role===4&&this.tactics.reserved+2>C.capacity*2))return false;const i=this.free.pop(),u=this.units;u.active[i]=1;u.wither[i]=0;u.stun[i]=0;u.boss[i]=boss?1:0;u.siege[i]=!boss&&siege?1:0;u.ranged[i]=!boss&&!siege&&ranged?1:0;u.retaliateTarget[i]=0;u.retaliateUntil[i]=0;u.retaliateReadyAt[i]=0;u.cast[i]=0;u.castTarget[i]=0;u.castX[i]=0;u.castZ[i]=0;u.specialCooldown[i]=C.bossSlam.initialCooldown;u.scanCooldown[i]=i%12*C.tick;u.attacking[i]=0;u.lastAttack[i]=-1e6;u.facing[i]=0;u.generation[i]++;const spread=lane??(6+this.random()*12);
     u.x[i]=front==='서쪽'?1:front==='동쪽'?23:spread;u.z[i]=front==='북쪽'?1:spread;
-    u.maxHp[i]=(boss||u.siege[i]||u.ranged[i]?C.specialMonsterBase.hp:C.monster.hp)*this.waveConfig.hpScale*(boss?16:u.siege[i]?C.siegeMonster.hpMultiplier:u.ranged[i]?C.rangedMonster.hpMultiplier:1);u.hp[i]=u.maxHp[i];u.lastHit[i]=-1;u.slow[i]=0;u.slowFactor[i]=1;u.attack[i]=0;u.phase[i]=this.random()*6.28;this.tactics.configure(i,boss||siege||ranged?0:role);this.alive++;return true;}
+    u.maxHp[i]=(boss||u.siege[i]||u.ranged[i]?C.specialMonsterBase.hp:C.monster.hp)*this.waveConfig.hpScale*(boss?16:u.siege[i]?C.siegeMonster.hpMultiplier:u.ranged[i]?C.rangedMonster.hpMultiplier:1);u.hp[i]=u.maxHp[i];u.lastHit[i]=-1;u.slow[i]=0;u.slowFactor[i]=1;u.attack[i]=0;u.phase[i]=this.random()*6.28;this.tactics.configure(i,boss||siege||ranged?0:role);this.bosses.configure(i);this.alive++;return true;}
   indexUnits(){this.head.fill(-1);const u=this.units,s=this.bucketSide;for(let i=0;i<C.capacity;i++)if(u.active[i]){const x=Math.max(0,Math.min(s-1,(u.x[i]/2)|0)),z=Math.max(0,Math.min(s-1,(u.z[i]/2)|0)),b=z*s+x;this.next[i]=this.head[b];this.head[b]=i;}}
   nearby(x,z,r,fn){const s=this.bucketSide,u=this.units;for(let bz=Math.max(0,Math.floor((z-r)/2));bz<=Math.min(s-1,Math.floor((z+r)/2));bz++)for(let bx=Math.max(0,Math.floor((x-r)/2));bx<=Math.min(s-1,Math.floor((x+r)/2));bx++){let i=this.head[bz*s+bx];while(i!==-1){const next=this.next[i];if(u.active[i]&&(u.x[i]-x)**2+(u.z[i]-z)**2<=r*r)fn(i);i=next;}}}
   damageUnit(i,damage,sourceId=0,sourceX=null,sourceZ=null){const u=this.units;if(!u.active[i]||!Number.isFinite(damage)||damage<=0)return;damage=this.tactics.damage(i,damage,sourceId,sourceX,sourceZ);damage*=this.hero?.damageMultiplier(u.x[i],u.z[i])??1;if(damage>0){u.lastHit[i]=this.time;this.damageFeed.record(u,i,Math.min(u.hp[i],damage),u.hp[i]-damage,this.time);}u.hp[i]-=damage;if(u.hp[i]>0&&damage>0&&sourceId)this.provoke(i,sourceId);if(u.hp[i]<=0){this.tactics.died(i);u.active[i]=0;this.free.push(i);this.alive--;this.kills++;this.waveKills++;this.resources.gold+=u.role[i]?C.enemyRoles[u.role[i]].gold:C.monster.gold*(u.boss[i]?12:u.siege[i]?C.siegeMonster.goldMultiplier:u.ranged[i]?C.rangedMonster.goldMultiplier:1);if(this.events.length<100)this.events.push({type:'death',x:u.x[i],z:u.z[i],boss:!!u.boss[i]});}}
@@ -202,7 +203,7 @@ export class Kingdom {
     const u=this.units,n=C.size;
     for(let i=0;i<C.capacity;i++)if(u.active[i]){
       u.slow[i]=Math.max(0,u.slow[i]-dt);u.attack[i]=Math.max(0,u.attack[i]-dt*witherFactor(u,i,'attackFactor'));u.wither[i]=Math.max(0,u.wither[i]-dt);u.attacking[i]=0;
-      if(u.stun[i]>0){u.stun[i]=Math.max(0,u.stun[i]-dt);this.tactics.interrupt(i);continue;}
+      if(u.stun[i]>0){u.stun[i]=Math.max(0,u.stun[i]-dt);this.tactics.interrupt(i);this.bosses.interrupt(i);continue;}
       if(this.infantry.blocks(i)||this.hero.blocks(i)){this.tactics.interrupt(i);continue;}
       if(this.tactics.tick(i,dt))continue;
       if((u.ranged[i]||u.boss[i])&&this.tickSpecial(i,dt))continue;
@@ -212,7 +213,7 @@ export class Kingdom {
       if(blocking&&blocking.hp>0){const s=C.buildings[blocking.type].size;
         const ax=Math.max(blocking.x-.5,Math.min(blocking.x+s-.5,u.x[i])),az=Math.max(blocking.z-.5,Math.min(blocking.z+s-.5,u.z[i]));
         const dx=ax-u.x[i],dz=az-u.z[i],dist=Math.hypot(dx,dz);
-        if(dist<.66){if(u.ranged[i])continue;u.attacking[i]=1;u.facing[i]=Math.atan2(blocking.x+(s-1)/2-u.x[i],blocking.z+(s-1)/2-u.z[i]);if(u.boss[i]&&u.specialCooldown[i]<=0){u.cast[i]=C.bossSlam.windup;u.castX[i]=blocking.x+(s-1)/2;u.castZ[i]=blocking.z+(s-1)/2;u.castTarget[i]=blocking.id;continue;}if(u.attack[i]<=0){this.damageBuilding(blocking,C.monster.damage*(u.boss[i]?7:u.siege[i]?(blocking.type==='wall'?C.siegeMonster.wallDamageMultiplier:C.siegeMonster.damageMultiplier):1));u.attack[i]=u.siege[i]?C.siegeMonster.attackInterval:C.monster.attackInterval;u.lastAttack[i]=this.time;}continue;}
+        if(dist<.66){if(u.ranged[i])continue;u.attacking[i]=1;u.facing[i]=Math.atan2(blocking.x+(s-1)/2-u.x[i],blocking.z+(s-1)/2-u.z[i]);if(u.boss[i]&&u.specialCooldown[i]<=0){this.bosses.start(i,blocking.x+(s-1)/2,blocking.z+(s-1)/2,blocking.id);continue;}if(u.attack[i]<=0){this.damageBuilding(blocking,C.monster.damage*(u.boss[i]?7:u.siege[i]?(blocking.type==='wall'?C.siegeMonster.wallDamageMultiplier:C.siegeMonster.damageMultiplier):1));u.attack[i]=u.siege[i]?C.siegeMonster.attackInterval:C.monster.attackInterval;u.lastAttack[i]=this.time;}continue;}
       }
       let dx=tx-u.x[i],dz=tz-u.z[i],length=Math.hypot(dx,dz);if(length<.01)continue;
       u.facing[i]=Math.atan2(dx,dz);

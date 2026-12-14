@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-14",
+  "node": "v22.17.1",
+  "cpu": "AMD Ryzen 5 3600 6-Core Processor              ",
+  "seed": "0x5eed",
+  "warmupTicks": 60,
+  "measuredTicks": 600,
+  "rendering": false,
+  "hero": false,
+  "scenario": "One final boss plus mixed roles: 5% shaman, 15% wolf, 20% shield, 10% slime, 50% ordinary; damaged arrivals, invulnerable buildings, refill; offspring may temporarily exceed target.",
+  "results": [
+    {
+      "target": 500,
+      "activeMin": 459,
+      "activeMax": 501,
+      "tickP50Ms": 0.5556000000000267,
+      "tickP95Ms": 1.640199999999993,
+      "tickP99Ms": 2.1345999999999776,
+      "maxMs": 3.352199999999982,
+      "kills": 93,
+      "pendingSplits": 0
+    },
+    {
+      "target": 1000,
+      "activeMin": 911,
+      "activeMax": 1000,
+      "tickP50Ms": 0.8972999999998592,
+      "tickP95Ms": 1.608900000000176,
+      "tickP99Ms": 3.470500000000129,
+      "maxMs": 10.816800000000057,
+      "kills": 178,
+      "pendingSplits": 0
+    },
+    {
+      "target": 2000,
+      "activeMin": 1846,
+      "activeMax": 2000,
+      "tickP50Ms": 1.7876999999998588,
+      "tickP95Ms": 2.8859999999999673,
+      "tickP99Ms": 6.009700000000066,
+      "maxMs": 15.59940000000006,
+      "kills": 356,
+      "pendingSplits": 0
+    }
+  ]
+}

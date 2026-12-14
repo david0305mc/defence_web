@@ -110,7 +110,7 @@ namespace DefenceWeb.SimParity
             for (int i = 0; i < GameConfig.Capacity; i++)
             {
                 if (u.Active[i] == 0) continue;
-                units.Add(Arr(i, u.X[i], u.Z[i], u.Hp[i], u.Slow[i], u.SlowFactor[i], u.Attack[i], u.Cast[i], u.Stun[i], u.Wither[i], u.RetaliateTarget[i], (double)u.Generation[i], u.Role[i], u.Charge[i], u.ChargeX[i], u.ChargeZ[i], u.SpecialCooldown[i], u.HealedAt[i]));
+                units.Add(Arr(i, u.X[i], u.Z[i], u.Hp[i], u.Slow[i], u.SlowFactor[i], u.Attack[i], u.Cast[i], u.Stun[i], u.Wither[i], u.RetaliateTarget[i], (double)u.Generation[i], u.Role[i], u.Charge[i], u.ChargeX[i], u.ChargeZ[i], u.SpecialCooldown[i], u.HealedAt[i], u.BossKind[i], u.BossStage[i], u.BossTargets[i], u.BossDX[i], u.BossDZ[i], u.BossX2[i], u.BossZ2[i], u.CastX[i], u.CastZ[i]));
             }
             var buildings = new JsonArray();
             foreach (var b in s.Buildings)
@@ -233,6 +233,7 @@ namespace DefenceWeb.SimParity
                         int i=s.Free[s.Free.Count-1];s.Spawn(false,false,false,12,Front.North,(byte)I(1));
                         s.Units.X[i]=D(2);s.Units.Z[i]=D(3);s.Units.Hp[i]=D(4);break;
                     }
+                    case "bossAttack": {int i=s.Free[s.Free.Count-1];s.Spawn(true);s.Units.X[i]=D(1);s.Units.Z[i]=D(2);s.Units.SpecialCooldown[i]=0;s.StartBossAttack(i,D(3),D(4),s.Keep.Id);break;}
                     case "damageUnit": s.DamageUnit(I(1),D(2));break;
                     case "wave": s.Wave = I(1); break;
                     case "meteor": Record(op, s.Skill(KingdomSkill.Meteor, D(1), D(2)).Error); break;
